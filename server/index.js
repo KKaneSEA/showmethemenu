@@ -69,6 +69,37 @@ function menuLinks(pageUrl, html) {
     }
   });
 
+  // Older sites navigate with image maps, onclick handlers or JavaScript
+  // (e.g. location.href='menu.html') instead of plain <a href> links.
+  $("area[href]").each((_, element) => {
+    try {
+      const area = $(element);
+      const url = new URL(area.attr("href"), pageUrl);
+      const label = (area.attr("alt") || area.attr("title") || "").trim();
+      if (
+        url.origin === origin &&
+        menuLinkPattern.test(`${label} ${url.pathname}`) &&
+        !links.has(url.toString())
+      ) {
+        links.set(url.toString(), label || "View menu");
+      }
+    } catch {
+      /* Ignore malformed image-map links. */
+    }
+  });
+  const scriptedPagePattern =
+    /['"]([^'"\s<>]*(?:menu|dinner|lunch|brunch|food|carte)[^'"\s<>]*\.(?:html?|php|aspx?))['"]/gi;
+  for (const match of html.matchAll(scriptedPagePattern)) {
+    try {
+      const url = new URL(match[1], pageUrl);
+      if (url.origin === origin && !links.has(url.toString())) {
+        links.set(url.toString(), "View menu");
+      }
+    } catch {
+      /* Ignore malformed scripted links. */
+    }
+  }
+
   return [...links].map(([url, label]) => ({ url, label }));
 }
 
@@ -80,11 +111,15 @@ function menuCandidates(pageUrl, html) {
     "/dinner-menu",
     "/dinner",
     "/food",
+    "/menu.html",
+    "/menu.htm",
+    "/menus",
+    "/dinner.html",
   ].map((path) => new URL(path, pageUrl).toString());
 
   return [...new Set([...links, ...conventionalMenuPaths, pageUrl])].slice(
     0,
-    10,
+    14,
   );
 }
 
@@ -231,7 +266,8 @@ async function openaiResponse(body) {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    signal: AbortSignal.timeout(30_000),
+    // Reading menu images takes longer than plain text.
+    signal: AbortSignal.timeout(60_000),
     body: JSON.stringify({
       model: process.env.OPENAI_SEARCH_MODEL || "gpt-5.4-mini",
       ...body,
@@ -274,49 +310,49 @@ async function findOfficialWebsite(restaurant, location) {
   }
 }
 
-async function normalizeMenuText(pageText, restaurant) {
-  const data = await openaiResponse({
-    input: `You are preparing a restaurant FOOD menu for display. The following is visible text fetched from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this page contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. If this text does not contain an actual food menu, return an empty sections array.\n\nWEBSITE TEXT:\n${pageText}`,
-    text: {
-      format: {
-        type: "json_schema",
-        name: "restaurant_menu",
-        strict: true,
-        schema: {
+const MENU_FORMAT = {
+  type: "json_schema",
+  name: "restaurant_menu",
+  strict: true,
+  schema: {
+    type: "object",
+    properties: {
+      sections: {
+        type: "array",
+        items: {
           type: "object",
           properties: {
-            sections: {
+            title: { type: "string" },
+            items: {
               type: "array",
               items: {
                 type: "object",
                 properties: {
-                  title: { type: "string" },
-                  items: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        name: { type: "string" },
-                        price: { type: "string" },
-                        description: { type: "string" },
-                      },
-                      required: ["name", "price", "description"],
-                      additionalProperties: false,
-                    },
-                  },
+                  name: { type: "string" },
+                  price: { type: "string" },
+                  description: { type: "string" },
                 },
-                required: ["title", "items"],
+                required: ["name", "price", "description"],
                 additionalProperties: false,
               },
             },
           },
-          required: ["sections"],
+          required: ["title", "items"],
           additionalProperties: false,
         },
       },
     },
-  });
+    required: ["sections"],
+    additionalProperties: false,
+  },
+};
 
+function menuInstructions(restaurant, source) {
+  return `You are preparing a restaurant FOOD menu for display. The following is ${source} from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. If this does not contain an actual food menu (for example, it is only a photo of food or a logo), return an empty sections array.`;
+}
+
+async function menuSectionsFromInput(input) {
+  const data = await openaiResponse({ input, text: { format: MENU_FORMAT } });
   try {
     const sections = JSON.parse(responseOutputText(data)).sections;
     return Array.isArray(sections) &&
@@ -326,6 +362,194 @@ async function normalizeMenuText(pageText, restaurant) {
   } catch {
     return null;
   }
+}
+
+async function normalizeMenuText(pageText, restaurant) {
+  return menuSectionsFromInput(
+    `${menuInstructions(restaurant, "visible text fetched")}\n\nWEBSITE TEXT:\n${pageText}`,
+  );
+}
+
+// Some restaurant sites publish the menu as scanned images (JPG/PNG, often
+// as CSS backgrounds) instead of text or a PDF. Collect those images.
+function menuImageCandidates(pageUrl, html) {
+  const $ = load(html);
+  const urls = new Set();
+  const add = (value) => {
+    if (!value || value.startsWith("data:")) return;
+    try {
+      const url = new URL(value.trim(), pageUrl);
+      if (
+        validExternalUrl(url.toString()) &&
+        !/\.svg$|logo|icon|favicon|sprite|spacer/i.test(url.pathname)
+      ) {
+        urls.add(url.toString());
+      }
+    } catch {
+      /* Ignore malformed image URLs. */
+    }
+  };
+
+  $("img, input[type=image]").each((_, element) => {
+    const image = $(element);
+    const largestFromSrcset = (image.attr("srcset") || "")
+      .split(",")
+      .map((entry) => entry.trim().split(/\s+/)[0])
+      .filter(Boolean)
+      .pop();
+    add(
+      largestFromSrcset ||
+        image.attr("data-src") ||
+        image.attr("data-lazy-src") ||
+        image.attr("src"),
+    );
+  });
+  $("a[href]").each((_, element) => {
+    const href = $(element).attr("href") || "";
+    if (/\.(jpe?g|png|webp|gif)(\?|$)/i.test(href)) add(href);
+  });
+
+  const css = [
+    $("style").text(),
+    ...$("[style], [background]")
+      .map((_, element) => `${$(element).attr("style") || ""} url(${$(element).attr("background") || ""})`)
+      .get(),
+  ].join(" ");
+  for (const match of css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/gi)) {
+    add(match[1]);
+  }
+
+  // Catch images referenced only from JavaScript (rollovers, sliders, etc.).
+  for (const match of html.matchAll(
+    /['"(]([^'"()\s<>]+\.(?:jpe?g|png|webp|gif))(?:\?[^'"()\s<>]*)?['")]/gi,
+  )) {
+    add(match[1]);
+  }
+
+  return [...urls].slice(0, 8);
+}
+
+// Download the image ourselves and send it as a data URL, so hotlink
+// protection or slow hosts do not stop OpenAI from seeing it.
+async function imageAsDataUrl(url) {
+  if (!validExternalUrl(url)) return null;
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "ShowMeTheMenu/1.0 (+menu discovery)" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    const type = (response.headers.get("content-type") || "").split(";")[0];
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+    const file = Buffer.from(await response.arrayBuffer());
+    // Skip tiny decorative images and anything too large to send.
+    if (file.length < 15 * 1024 || file.length > 8 * 1024 * 1024) return null;
+    return `data:${type};base64,${file.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+// Fetch a same-site script or data file as text (JS, JSON, plain text, HTML).
+async function fetchTextFile(url) {
+  if (!validExternalUrl(url)) return null;
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "ShowMeTheMenu/1.0 (+menu discovery)" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    const type = response.headers.get("content-type") || "";
+    if (!/javascript|json|text\/|ecmascript/.test(type)) return null;
+    const text = await response.text();
+    return text.length > 3_000_000 ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+const pricePattern = /(?:\$|€|£)\s?\d{1,3}(?:[.,]\d{2})?|\b\d{1,3}\.\d{2}\b|market\s+price/gi;
+
+// Keep only the part of a script or data file that looks like menu content,
+// so a large JavaScript bundle doesn't crowd the menu out of the prompt.
+function menuRelevantText(source) {
+  const strings = [...source.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){2,}?)\1/g)]
+    .map((match) => match[2])
+    .filter((value) => /[a-zà-ÿ]{3}|\d/i.test(value));
+  // Data files (JSON/HTML/text) are useful as-is; for code, use its strings.
+  const text = /^\s*[{[<]/.test(source) || strings.length < 5
+    ? source
+    : strings.join("\n");
+  const prices = [...text.matchAll(pricePattern)];
+  if (prices.length < 3) return null;
+  const start = Math.max(0, prices[0].index - 4_000);
+  const end = Math.min(text.length, prices[prices.length - 1].index + 2_000);
+  return text.slice(start, end).slice(0, 30_000);
+}
+
+// Menus built with JavaScript: the HTML is an empty shell and the dishes live
+// in a same-site script or in a data file that a script loads.
+async function scriptedMenuText(pageUrl, html) {
+  const $ = load(html);
+  const origin = new URL(pageUrl).origin;
+  const urls = new Set();
+  const add = (value) => {
+    if (!value) return;
+    try {
+      const url = new URL(value, pageUrl);
+      if (url.origin === origin && validExternalUrl(url.toString()))
+        urls.add(url.toString());
+    } catch {
+      /* Ignore malformed script URLs. */
+    }
+  };
+
+  $("script[src]").each((_, element) => add($(element).attr("src")));
+  const inlineScripts = $("script:not([src])")
+    .map((_, element) => $(element).html() || "")
+    .get()
+    .join("\n");
+  for (const match of inlineScripts.matchAll(
+    /['"`]([^'"`\s<>]+\.(?:json|txt|js|html?|xml|csv))(?:\?[^'"`\s<>]*)?['"`]/gi,
+  )) {
+    if (new URL(match[1], pageUrl).toString() !== pageUrl) add(match[1]);
+  }
+
+  const files = [...urls]
+    .filter((url) => !/jquery|bootstrap|analytics|gtag|google|polyfill|modernizr/i.test(url))
+    .slice(0, 8);
+  const parts = [];
+  const inlineMenu = menuRelevantText(inlineScripts);
+  if (inlineMenu) parts.push(inlineMenu);
+  for (const file of files) {
+    const source = await fetchTextFile(file);
+    const relevant = source && menuRelevantText(source);
+    if (relevant) parts.push(relevant);
+  }
+  return { files, text: parts.join("\n\n").slice(0, 30_000) || null };
+}
+
+async function normalizeMenuImages(imageUrls, restaurant) {
+  const images = (await Promise.all(imageUrls.map(imageAsDataUrl))).filter(
+    Boolean,
+  );
+  if (!images.length) return null;
+  return menuSectionsFromInput([
+    {
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text: menuInstructions(restaurant, "a set of images"),
+        },
+        ...images.map((image_url) => ({
+          type: "input_image",
+          image_url,
+          detail: "high",
+        })),
+      ],
+    },
+  ]);
 }
 
 function isActualMenu(sections) {
@@ -406,6 +630,9 @@ app.get("/api/menu-search", async (request, response) => {
       });
     }
 
+    const debug = request.query.debug ? [] : null;
+    const trace = (entry) => debug?.push(entry);
+    trace({ officialWebsite, homePage: homePage.url });
     const pdfCandidates = new Set();
     const discoveredMenuLinks = menuLinks(homePage.url, homePage.html);
     const candidates = menuCandidates(homePage.url, homePage.html);
@@ -441,7 +668,10 @@ app.get("/api/menu-search", async (request, response) => {
       ),
     ];
 
+    trace({ selectedMenuUrl, pagesToCheck });
     for (const candidate of pagesToCheck) {
+      const step = { candidate };
+      trace(step);
       try {
         const page =
           candidate === homePage.url ? homePage : await fetchPage(candidate);
@@ -460,14 +690,50 @@ app.get("/api/menu-search", async (request, response) => {
         }
         if (menuSections) break;
         const pageText = extractMenuText(page.html);
-        if (!pageText) continue;
-        const sections = await normalizeMenuText(pageText, restaurant);
-        if (sections && isActualMenu(sections)) {
-          menuUrl = page.url;
-          menuSections = sections;
-          break;
+        step.fetched = page.url;
+        step.textLength = pageText?.length || 0;
+        step.pdfs = pagePdfCandidates;
+        if (pageText) {
+          const sections = await normalizeMenuText(pageText, restaurant);
+          if (sections && isActualMenu(sections)) {
+            menuUrl = page.url;
+            menuSections = sections;
+            break;
+          }
         }
-      } catch {
+        // No usable text or PDF: the menu may be built by JavaScript from a
+        // script or data file on the same site.
+        if (page.url !== homePage.url) {
+          const scripted = await scriptedMenuText(page.url, page.html);
+          step.scripts = scripted.files;
+          step.scriptTextLength = scripted.text?.length || 0;
+          if (scripted.text) {
+            const sections = await normalizeMenuText(scripted.text, restaurant);
+            step.scriptSections = sections?.length || 0;
+            if (sections && isActualMenu(sections)) {
+              menuUrl = page.url;
+              menuSections = sections;
+              break;
+            }
+          }
+        }
+        // Still nothing: the menu may be published as images.
+        // Skip the homepage here so hero photos aren't sent for every search.
+        if (page.url !== homePage.url) {
+          const imageUrls = menuImageCandidates(page.url, page.html);
+          step.images = imageUrls;
+          if (imageUrls.length) {
+            const sections = await normalizeMenuImages(imageUrls, restaurant);
+            step.imageSections = sections?.length || 0;
+            if (sections && isActualMenu(sections)) {
+              menuUrl = page.url;
+              menuSections = sections;
+              break;
+            }
+          }
+        }
+      } catch (error) {
+        step.error = error.message;
         /* Try the next menu page. */
       }
     }
@@ -504,13 +770,14 @@ app.get("/api/menu-search", async (request, response) => {
               )
               .slice(0, 5)
           : [],
+      ...(debug ? { debug } : {}),
       message: menuSections
         ? null
         : squareUrl
           ? "Square menu found for this restaurant."
           : toastUrl
             ? "Toast menu found for this restaurant."
-            : "A readable HTML or PDF menu was not found on the restaurant website.",
+            : "A readable HTML, PDF, or image menu was not found on the restaurant website.",
     });
   } catch (error) {
     response
