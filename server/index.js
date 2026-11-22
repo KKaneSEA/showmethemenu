@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { load } from "cheerio";
 import express from "express";
+import { cachedMenuSearch, searchMenus } from "./menuCache.js";
 
 const app = express();
 const blockedHostnames = new Set(["localhost", "0.0.0.0", "127.0.0.1", "::1"]);
@@ -310,6 +311,14 @@ async function findOfficialWebsite(restaurant, location) {
   }
 }
 
+const DIETARY_TAGS = [
+  "gluten_free",
+  "vegan",
+  "vegetarian",
+  "dairy_free",
+  "nut_free",
+];
+
 const MENU_FORMAT = {
   type: "json_schema",
   name: "restaurant_menu",
@@ -331,8 +340,20 @@ const MENU_FORMAT = {
                   name: { type: "string" },
                   price: { type: "string" },
                   description: { type: "string" },
+                  dietary: {
+                    type: "array",
+                    description:
+                      "Dietary labels the menu itself explicitly marks for this item (symbols, abbreviations like GF/V/VG, or words).",
+                    items: { type: "string", enum: DIETARY_TAGS },
+                  },
+                  likelyDietary: {
+                    type: "array",
+                    description:
+                      "Dietary categories this item very likely fits based on its name and listed ingredients, even though the menu does not label it. Leave empty when unsure.",
+                    items: { type: "string", enum: DIETARY_TAGS },
+                  },
                 },
-                required: ["name", "price", "description"],
+                required: ["name", "price", "description", "dietary", "likelyDietary"],
                 additionalProperties: false,
               },
             },
@@ -348,7 +369,7 @@ const MENU_FORMAT = {
 };
 
 function menuInstructions(restaurant, source) {
-  return `You are preparing a restaurant FOOD menu for display. The following is ${source} from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. If this does not contain an actual food menu (for example, it is only a photo of food or a logo), return an empty sections array.`;
+  return `You are preparing a restaurant FOOD menu for display. The following is ${source} from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. For each item, put dietary labels the menu explicitly marks (including symbol or abbreviation legends such as GF, V, VG, DF) in "dietary". Put categories the item very likely fits from its listed ingredients, but that the menu does not label, in "likelyDietary"; be conservative and leave it empty when ingredients are unclear (for example, a sauce or batter that may contain gluten or dairy). Never put the same tag in both. If this does not contain an actual food menu (for example, it is only a photo of food or a logo), return an empty sections array.`;
 }
 
 async function menuSectionsFromInput(input) {
@@ -598,15 +619,9 @@ async function findMenuPage(restaurant, officialWebsite, candidateUrls) {
   }
 }
 
-app.get("/api/menu-search", async (request, response) => {
-  const restaurant = String(request.query.restaurant || "").trim();
-  const location = String(request.query.location || "").trim();
-  if (!restaurant || !location)
-    return response
-      .status(400)
-      .json({ error: "Enter both a restaurant and city, state, or country." });
-
-  try {
+// The full live search: find the website, crawl it, and parse the menu.
+// Returns the result object, or throws if the search can't run.
+async function runMenuSearch(restaurant, location, { debug: debugMode = false } = {}) {
     const officialWebsite = await findOfficialWebsite(restaurant, location);
     if (!officialWebsite) throw new Error("No restaurant website was found.");
     const homePage = await fetchPage(officialWebsite);
@@ -618,7 +633,7 @@ app.get("/api/menu-search", async (request, response) => {
     // Toast is the restaurant's live ordering menu. Prefer it over short menu
     // teasers or business details copied onto the restaurant's own website.
     if (toastUrl) {
-      return response.json({
+      return {
         restaurant,
         officialWebsite: homePage.url,
         menuUrl: null,
@@ -627,10 +642,10 @@ app.get("/api/menu-search", async (request, response) => {
         toastMenuUrl: toastUrl,
         otherMenus: [],
         message: "Toast menu found for this restaurant.",
-      });
+      };
     }
 
-    const debug = request.query.debug ? [] : null;
+    const debug = debugMode ? [] : null;
     const trace = (entry) => debug?.push(entry);
     trace({ officialWebsite, homePage: homePage.url });
     const pdfCandidates = new Set();
@@ -755,7 +770,7 @@ app.get("/api/menu-search", async (request, response) => {
       }
     }
 
-    response.json({
+    return {
       restaurant,
       officialWebsite: homePage.url,
       menuUrl,
@@ -778,11 +793,48 @@ app.get("/api/menu-search", async (request, response) => {
           : toastUrl
             ? "Toast menu found for this restaurant."
             : "A readable HTML, PDF, or image menu was not found on the restaurant website.",
-    });
+    };
+}
+
+app.get("/api/menu-search", async (request, response) => {
+  const restaurant = String(request.query.restaurant || "").trim();
+  const location = String(request.query.location || "").trim();
+  if (!restaurant || !location)
+    return response
+      .status(400)
+      .json({ error: "Enter both a restaurant and city, state, or country." });
+
+  try {
+    // ?debug=1 skips the cache so you can trace a live crawl.
+    const data = request.query.debug
+      ? await runMenuSearch(restaurant, location, { debug: true })
+      : await cachedMenuSearch(restaurant, location, runMenuSearch);
+    response.json(data);
   } catch (error) {
     response
       .status(502)
       .json({ error: error.message || "Menu search failed." });
+  }
+});
+
+// Temporary test route for menu-wide search. Only enabled when
+// ENABLE_SEARCH_TEST=true, because every call spends an OpenAI request.
+app.get("/api/search-test", async (request, response) => {
+  if (process.env.ENABLE_SEARCH_TEST !== "true")
+    return response.status(404).json({ error: "Not found." });
+  const { q, maxPrice, dietary, location, likely } = request.query;
+  if (!q) return response.status(400).json({ error: "Add ?q=..." });
+  try {
+    response.json(
+      await searchMenus(String(q), {
+        maxPrice: maxPrice ? Number(maxPrice) : undefined,
+        dietary: dietary ? String(dietary) : undefined,
+        location: location ? String(location) : undefined,
+        includeLikely: likely === "true",
+      }),
+    );
+  } catch (error) {
+    response.status(500).json({ error: error.message || "Search failed." });
   }
 });
 

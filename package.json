@@ -11,6 +11,9 @@
     "start": "node server/start.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/functions": "^3.11.3",
     "cheerio": "latest",
     "dotenv": "latest",
     "express": "latest",
