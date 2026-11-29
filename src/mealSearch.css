@@ -1,0 +1,263 @@
+/* Search tabs and the "Search for a meal" panel.
+   Loaded after styles.css, so these rules build on its colors and type. */
+
+/* ---------- Tabs ---------- */
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  max-width: 1120px;
+  margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
+  padding: 0.4rem;
+  border: 4px solid #fad0bf;
+  border-radius: 14px;
+}
+
+.mode-tabs .mode-tab {
+  min-height: 0;
+  padding: 0.6em 0.8em;
+  border: 0;
+  border-radius: 8px;
+  color: crimson;
+  background: transparent;
+  font-size: clamp(0.95rem, 2vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.mode-tabs .mode-tab:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: none;
+}
+
+.mode-tabs .mode-tab[aria-selected="true"] {
+  color: crimson;
+  background: #fad0bf;
+}
+
+.mode-tabs .mode-tab:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Panels sit outside the hero, so bring the search area up under the tabs. */
+.search-panel .search-area {
+  margin-top: clamp(1.5rem, 3vw, 3rem);
+}
+
+/* ---------- Meal results ---------- */
+
+.meal-result .meal-loading {
+  margin: 0;
+  color: crimson;
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.4rem, 3vw, 2.4rem);
+  letter-spacing: -0.04em;
+  animation: meal-loading-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes meal-loading-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-result .meal-loading {
+    animation: none;
+  }
+}
+
+.meal-find-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 4px dashed var(--ink);
+  border-radius: 10px;
+}
+
+.meal-result .meal-find-more p {
+  flex: 1 1 20rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.meal-result .meal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+
+.meal-filters span {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  color: #fad0bf;
+  background: crimson;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.meal-result .meal-count {
+  margin-top: 1rem;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.meal-restaurants {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem);
+  padding: 0;
+  margin: 1.25rem 0 0;
+  list-style: none;
+}
+
+.meal-card {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Long prices ("$2.95; Choose Carne Asada… +2.00") wrap inside the card
+   instead of running off it. Applies to both tabs' menu items. */
+.menu-result .menu-item-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-result .menu-item-heading span {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+
+.meal-card {
+  min-width: 0;
+}
+
+.meal-card-heading {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+.meal-rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  color: #fad0bf;
+  background: crimson;
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: 1rem;
+}
+
+.meal-card h3 {
+  margin: 0;
+  color: crimson;
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.15rem, 2vw, 1.6rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.meal-items {
+  flex: 1;
+  padding: 0;
+  margin: 1rem 0 0;
+  list-style: none;
+}
+
+.meal-items > li + li {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 2px solid rgba(95, 25, 20, 0.25);
+}
+
+.meal-result .meal-items p {
+  margin: 0.25rem 0 0;
+  font-size: clamp(0.9rem, 1.45vw, 1.05rem);
+  line-height: 1.4;
+}
+
+.meal-result .meal-items .meal-item-section {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.dietary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.dietary-tag {
+  padding: 0.12rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  color: #fad0bf;
+  background: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.dietary-tag.is-likely {
+  border-style: dashed;
+  color: var(--ink);
+  background: transparent;
+}
+
+.meal-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.1rem;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+
+.meal-result .meal-card-actions a {
+  margin-top: 0;
+}
+
+.meal-result .meal-open-menu {
+  min-height: 0;
+  padding: 0.45em 0.95em;
+  border: 3px solid crimson;
+  border-radius: 8px;
+  color: crimson;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 600px) {
+  .mode-tabs {
+    border-width: 3px;
+  }
+
+  .mode-tabs .mode-tab {
+    padding: 0.55em 0.5em;
+  }
+}

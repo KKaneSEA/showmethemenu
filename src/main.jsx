@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Analytics } from "@vercel/analytics/react";
 import "./styles.css";
+import "./mealSearch.css";
 
 function EyesTrail() {
   const canvasRef = useRef(null);
@@ -99,30 +100,27 @@ function ExternalLinkIcon() {
   );
 }
 
-function App() {
-  const [restaurant, setRestaurant] = useState("");
-  const [location, setLocation] = useState("");
-  const [isLocationOpen, setIsLocationOpen] = useState(false);
-  const [locationResults, setLocationResults] = useState([]);
-  const [isLoadingLocations, setIsLoadingLocations] = useState(false);
-  const [locationError, setLocationError] = useState("");
-  const [searchResult, setSearchResult] = useState(null);
-  const [searchError, setSearchError] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
+// City search with a suggestions dropdown, shared by both tabs.
+function LocationPicker({ id, value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [results, setResults] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const optionsId = `${id}-options`;
 
   useEffect(() => {
-    const query = location.trim();
+    const query = value.trim();
     if (query.length < 2) {
-      setLocationResults([]);
-      setLocationError("");
-      setIsLoadingLocations(false);
+      setResults([]);
+      setError("");
+      setIsLoading(false);
       return undefined;
     }
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setIsLoadingLocations(true);
-      setLocationError("");
+      setIsLoading(true);
+      setError("");
 
       try {
         const response = await fetch(
@@ -132,7 +130,7 @@ function App() {
         if (!response.ok) throw new Error("Location search failed");
 
         const data = await response.json();
-        setLocationResults(
+        setResults(
           (data.results ?? []).map((place) => ({
             id: `${place.id}-${place.latitude}-${place.longitude}`,
             label: [place.name, place.admin1, place.country]
@@ -140,15 +138,13 @@ function App() {
               .join(", "),
           })),
         );
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setLocationResults([]);
-          setLocationError(
-            "Location search is unavailable. Try again shortly.",
-          );
+      } catch (searchError) {
+        if (searchError.name !== "AbortError") {
+          setResults([]);
+          setError("Location search is unavailable. Try again shortly.");
         }
       } finally {
-        if (!controller.signal.aborted) setIsLoadingLocations(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }, 250);
 
@@ -156,16 +152,333 @@ function App() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [location]);
+  }, [value]);
 
-  const submitSearch = async (event) => {
-    event.preventDefault();
+  return (
+    <div className="location-picker">
+      <label className="sr-only" htmlFor={id}>
+        Location
+      </label>
+      <input
+        id={id}
+        name="location"
+        placeholder="Location"
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setIsOpen(true);
+        }}
+        onFocus={() => setIsOpen(true)}
+        onBlur={() => window.setTimeout(() => setIsOpen(false), 150)}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={isOpen}
+        aria-controls={optionsId}
+        aria-autocomplete="list"
+      />
+      {value && (
+        <button
+          className="clear-field"
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear location"
+        >
+          ×
+        </button>
+      )}
+      {isOpen && (
+        <ul id={optionsId} className="location-options" role="listbox">
+          {value.trim().length < 2 && (
+            <li className="no-location">Type at least 2 characters</li>
+          )}
+          {isLoading && <li className="no-location">Searching locations…</li>}
+          {error && <li className="no-location">{error}</li>}
+          {!isLoading &&
+            !error &&
+            value.trim().length >= 2 &&
+            results.length === 0 && (
+              <li className="no-location">No matching locations</li>
+            )}
+          {results.map((place) => (
+            <li key={place.id} role="option" aria-selected={place.label === value}>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(place.label);
+                  setIsOpen(false);
+                }}
+              >
+                {place.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const SEARCH_TABS = [
+  { id: "menu", label: "Search for a restaurant's menu" },
+  { id: "meal", label: "Search for a meal" },
+];
+
+const DIETARY_LABELS = {
+  gluten_free: "Gluten-free",
+  vegan: "Vegan",
+  vegetarian: "Vegetarian",
+  dairy_free: "Dairy-free",
+  nut_free: "Nut-free",
+};
+
+function formatPrice(value) {
+  return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
+}
+
+// A labeled tag that already covers others: vegan means vegetarian and dairy-free.
+const IMPLIED_TAGS = { vegan: ["vegetarian", "dairy_free"] };
+
+function DietaryTags({ item }) {
+  const labeled = item.dietary ?? [];
+  const covered = new Set(labeled.flatMap((tag) => [tag, ...(IMPLIED_TAGS[tag] ?? [])]));
+  const likely = (item.likelyDietary ?? []).filter((tag) => !covered.has(tag));
+  if (!labeled.length && !likely.length) return null;
+  return (
+    <div className="dietary-tags">
+      {labeled.map((tag) => (
+        <span className="dietary-tag" key={tag}>
+          {DIETARY_LABELS[tag] ?? tag}
+        </span>
+      ))}
+      {likely.map((tag) => (
+        <span
+          className="dietary-tag is-likely"
+          key={tag}
+          title="Not labeled on the menu. Judged from the listed ingredients."
+        >
+          Likely {(DIETARY_LABELS[tag] ?? tag).toLowerCase()}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Fewer restaurants than this in the results → invite people to add more.
+const FEW_RESTAURANTS = 3;
+
+function MealSearch({ onOpenMenu, onFindMore }) {
+  const [query, setQuery] = useState("");
+  const [location, setLocation] = useState("");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+
+  const search = async () => {
+    const q = query.trim();
+    if (!q) return;
+    setError("");
+    setResult(null);
+    setIsSearching(true);
+
+    try {
+      const params = new URLSearchParams({ q, location: location.trim() });
+      const response = await fetch(`/api/meal-search?${params}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        // No JSON error means the request never reached the meal-search route
+        // (old server still running, or the route isn't deployed yet).
+        throw new Error(
+          data?.error ||
+            (response.status === 404
+              ? "Meal search isn't running on the server yet (404). Restart npm run dev or redeploy."
+              : `Meal search is unavailable right now (${response.status}).`),
+        );
+      }
+      if (!data) throw new Error("The meal search returned an invalid response.");
+      setResult(data);
+    } catch (searchError) {
+      setError(searchError.message || "Meal search failed.");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const parsed = result?.parsed;
+  const filters = parsed
+    ? [
+        parsed.maxPrice != null && `under ${formatPrice(parsed.maxPrice)}`,
+        parsed.location && `in ${parsed.location}`,
+        ...parsed.dietary.map((tag) => DIETARY_LABELS[tag] ?? tag),
+      ].filter(Boolean)
+    : [];
+  const count = result?.restaurants.length ?? 0;
+
+  return (
+    <>
+      <div className="search-area">
+        <p>Search for any meal</p>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            search();
+          }}
+        >
+          <div className="field-control">
+            <label className="sr-only" htmlFor="meal-query">
+              Meal
+            </label>
+            <input
+              id="meal-query"
+              name="meal"
+              placeholder="burger under $20"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                className="clear-field"
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear meal search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <LocationPicker id="meal-location" value={location} onChange={setLocation} />
+          <button
+            type="submit"
+            disabled={isSearching || !query.trim() || !location.trim()}
+          >
+            {isSearching ? "Searching…" : "Go!"}
+          </button>
+        </form>
+      </div>
+
+      {(result || error || isSearching) && (
+        <section
+          className="menu-result meal-result"
+          aria-live="polite"
+          aria-busy={isSearching}
+        >
+          {isSearching && <p className="meal-loading">Loading…</p>}
+          {error && <p className="search-error">{error}</p>}
+          {result && (
+            <>
+              <h2>{parsed.dish || "Meals"}</h2>
+              {filters.length > 0 && (
+                <div className="meal-filters">
+                  {filters.map((filter) => (
+                    <span key={filter}>{filter}</span>
+                  ))}
+                </div>
+              )}
+
+              {count > 0 && (
+                <>
+                  <p className="meal-count">
+                    {count} restaurant{count === 1 ? "" : "s"}, most-searched
+                    first
+                  </p>
+
+                  <ol className="meal-restaurants">
+                    {result.restaurants.map((place, index) => (
+                      <li className="meal-card" key={place.key}>
+                        <div className="meal-card-heading">
+                          <span className="meal-rank" aria-hidden="true">
+                            {index + 1}
+                          </span>
+                          <h3>{place.restaurant}</h3>
+                        </div>
+
+                        <ul className="meal-items">
+                          {place.items.map((item, itemIndex) => (
+                            <li key={`${item.name}-${itemIndex}`}>
+                              <div className="menu-item-heading">
+                                <strong>{item.name}</strong>
+                                {item.price && <span>{item.price}</span>}
+                              </div>
+                              {item.section && (
+                                <p className="meal-item-section">{item.section}</p>
+                              )}
+                              {item.description && <p>{item.description}</p>}
+                              <DietaryTags item={item} />
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="meal-card-actions">
+                          <button
+                            type="button"
+                            className="meal-open-menu"
+                            onClick={() => onOpenMenu(place.restaurant, place.location)}
+                          >
+                            See full menu
+                          </button>
+                          {place.officialWebsite && (
+                            <a
+                              href={place.officialWebsite}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Restaurant website <ExternalLinkIcon />
+                            </a>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+
+              {count < FEW_RESTAURANTS && (
+                <div className="meal-find-more">
+                  <p>
+                    {count === 0 ? "No restaurants" : `Only ${count} restaurant${count === 1 ? "" : "s"}`}{" "}
+                    in {parsed.location || "your city"}{" "}
+                    {count === 1 ? "has" : "have"} been added with{" "}
+                    {parsed.dish ? `“${parsed.dish}”` : "this search"} so far.
+                    Search more restaurants in your city to add them here.
+                  </p>
+                  <button
+                    type="button"
+                    className="meal-open-menu"
+                    onClick={() => onFindMore(location)}
+                  >
+                    Search a restaurant's menu
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+function App() {
+  const [activeTab, setActiveTab] = useState("menu");
+  const tabRefs = useRef({});
+  const [restaurant, setRestaurant] = useState("");
+  const [location, setLocation] = useState("");
+  const [searchResult, setSearchResult] = useState(null);
+  const [searchError, setSearchError] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+
+  const searchForMenu = async (restaurantName, place) => {
     setSearchError("");
     setSearchResult(null);
     setIsSearching(true);
 
     try {
-      const query = new URLSearchParams({ restaurant, location });
+      const query = new URLSearchParams({
+        restaurant: restaurantName,
+        location: place,
+      });
       const response = await fetch(`/api/menu-search?${query}`);
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -184,6 +497,36 @@ function App() {
     }
   };
 
+  const submitSearch = (event) => {
+    event.preventDefault();
+    searchForMenu(restaurant, location);
+  };
+
+  // From a meal result: switch tabs and load that restaurant's full menu.
+  // The saved restaurant and location match the cache key, so this is a cache hit.
+  const openRestaurantMenu = (restaurantName, place) => {
+    setRestaurant(restaurantName);
+    setLocation(place);
+    setActiveTab("menu");
+    searchForMenu(restaurantName, place);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const onTabKeyDown = (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const current = SEARCH_TABS.findIndex((tab) => tab.id === activeTab);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? SEARCH_TABS.length - 1
+          : (current + (event.key === "ArrowRight" ? 1 : -1) + SEARCH_TABS.length) %
+            SEARCH_TABS.length;
+    setActiveTab(SEARCH_TABS[next].id);
+    tabRefs.current[SEARCH_TABS[next].id]?.focus();
+  };
+
   return (
     <>
       <EyesTrail />
@@ -197,6 +540,56 @@ function App() {
           </h1>
           */}
 
+          <div className="mode-tabs" role="tablist" aria-label="Search type">
+            {SEARCH_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                id={`${tab.id}-tab`}
+                ref={(element) => {
+                  tabRefs.current[tab.id] = element;
+                }}
+                type="button"
+                role="tab"
+                className="mode-tab"
+                aria-selected={activeTab === tab.id}
+                aria-controls={`${tab.id}-panel`}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={onTabKeyDown}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Both panels stay mounted so each tab keeps its search and results. */}
+        <div
+          id="meal-panel"
+          className="search-panel"
+          role="tabpanel"
+          aria-labelledby="meal-tab"
+          hidden={activeTab !== "meal"}
+        >
+          <MealSearch
+            onOpenMenu={openRestaurantMenu}
+            onFindMore={(place) => {
+              // Carry the city over so they only need to type a restaurant.
+              if (place.trim()) setLocation(place);
+              setActiveTab("menu");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              window.setTimeout(() => document.getElementById("restaurant")?.focus(), 0);
+            }}
+          />
+        </div>
+
+        <div
+          id="menu-panel"
+          className="search-panel"
+          role="tabpanel"
+          aria-labelledby="menu-tab"
+          hidden={activeTab !== "menu"}
+        >
           <div className="search-area">
             <p>I want to see the menu for…</p>
 
@@ -224,83 +617,7 @@ function App() {
                   </button>
                 )}
               </div>
-              <div className="location-picker">
-                <label className="sr-only" htmlFor="location">
-                  Location
-                </label>
-                <input
-                  id="location"
-                  name="location"
-                  placeholder="Location"
-                  value={location}
-                  onChange={(event) => {
-                    setLocation(event.target.value);
-                    setIsLocationOpen(true);
-                  }}
-                  onFocus={() => setIsLocationOpen(true)}
-                  onBlur={() =>
-                    window.setTimeout(() => setIsLocationOpen(false), 150)
-                  }
-                  autoComplete="off"
-                  role="combobox"
-                  aria-expanded={isLocationOpen}
-                  aria-controls="location-options"
-                  aria-autocomplete="list"
-                />
-                {location && (
-                  <button
-                    className="clear-field"
-                    type="button"
-                    onClick={() => setLocation("")}
-                    aria-label="Clear location"
-                  >
-                    ×
-                  </button>
-                )}
-                {isLocationOpen && (
-                  <ul
-                    id="location-options"
-                    className="location-options"
-                    role="listbox"
-                  >
-                    {location.trim().length < 2 && (
-                      <li className="no-location">
-                        Type at least 2 characters
-                      </li>
-                    )}
-                    {isLoadingLocations && (
-                      <li className="no-location">Searching locations…</li>
-                    )}
-                    {locationError && (
-                      <li className="no-location">{locationError}</li>
-                    )}
-                    {!isLoadingLocations &&
-                      !locationError &&
-                      location.trim().length >= 2 &&
-                      locationResults.length === 0 && (
-                        <li className="no-location">No matching locations</li>
-                      )}
-                    {locationResults.map((place) => (
-                      <li
-                        key={place.id}
-                        role="option"
-                        aria-selected={place.label === location}
-                      >
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => {
-                            setLocation(place.label);
-                            setIsLocationOpen(false);
-                          }}
-                        >
-                          {place.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <LocationPicker id="location" value={location} onChange={setLocation} />
               <button
                 type="submit"
                 disabled={isSearching || !restaurant.trim() || !location.trim()}
@@ -309,7 +626,6 @@ function App() {
               </button>
             </form>
           </div>
-        </section>
 
         {(searchResult || searchError) && (
           <section className="menu-result" aria-live="polite">
@@ -420,6 +736,7 @@ function App() {
             )}
           </section>
         )}
+        </div>
       </main>
     </>
   );

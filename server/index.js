@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { load } from "cheerio";
 import express from "express";
-import { cachedMenuSearch, searchMenus } from "./menuCache.js";
+import { cachedMenuSearch, searchMeals, searchMenus } from "./menuCache.js";
 
 const app = express();
 const blockedHostnames = new Set(["localhost", "0.0.0.0", "127.0.0.1", "::1"]);
@@ -814,6 +814,26 @@ app.get("/api/menu-search", async (request, response) => {
     response
       .status(502)
       .json({ error: error.message || "Menu search failed." });
+  }
+});
+
+// "Search for a meal" tab: searches dishes already saved in the menu cache,
+// e.g. ?q=burger under $20&location=Austin, Texas, United States.
+// Restaurants come back most-searched first.
+app.get("/api/meal-search", async (request, response) => {
+  const q = String(request.query.q || "").trim();
+  const location = String(request.query.location || "").trim();
+  if (!q || !location)
+    return response
+      .status(400)
+      .json({ error: "Enter both a meal and a city, state, or country." });
+  if (q.length > 200 || location.length > 200)
+    return response.status(400).json({ error: "Keep the search under 200 characters." });
+
+  try {
+    response.json(await searchMeals(q, { location }));
+  } catch (error) {
+    response.status(502).json({ error: error.message || "Meal search failed." });
   }
 });
 

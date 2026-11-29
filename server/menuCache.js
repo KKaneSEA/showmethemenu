@@ -231,3 +231,221 @@ export async function searchMenus(
   if (error) throw error;
   return data;
 }
+
+// ---------- Meal search: "burger under $20 in Austin" ----------
+
+const PRICE_LIMIT_PATTERNS = [
+  /\b(?:under|below|less than|cheaper than|up to|at most|no more than|max(?:imum)?)\s*\$?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?/i,
+  /<=?\s*\$?\s*(\d+(?:\.\d{1,2})?)/,
+  /\$\s*(\d+(?:\.\d{1,2})?)\s*(?:or less|or under|and under|max)\b/i,
+];
+const NOT_A_PLACE = /^(me|here|my area|town|the area)$/i;
+const LEADING_FILLER =
+  /^(?:i want|i'm craving|im craving|craving|find me|find|show me|looking for|and|or|with|a|an|some|the)\s+/i;
+const TRAILING_FILLER = /\s+(?:and|or|with|for|that|is|are)$/i;
+const STOP_WORDS = new Set([
+  "the", "and", "with", "for", "some", "any", "best", "good", "great", "cheap",
+  "food", "dish", "dishes", "meal", "meals", "place", "places", "spot", "spots",
+  "restaurant", "restaurants", "something",
+]);
+
+// Splits a free-text meal search into a dish, a price limit, a place and
+// dietary needs. Each part is optional.
+export function parseMealQuery(text) {
+  let rest = ` ${String(text ?? "").replace(/\s+/g, " ").trim()} `;
+
+  let maxPrice = null;
+  for (const pattern of PRICE_LIMIT_PATTERNS) {
+    const match = rest.match(pattern);
+    if (match) {
+      maxPrice = Number(match[1]);
+      rest = rest.replace(match[0], " ");
+      break;
+    }
+  }
+
+  const dietary = Object.entries(DIETARY_PATTERNS)
+    .filter(([, pattern]) => pattern.test(rest))
+    .map(([tag]) => tag);
+  for (const tag of dietary) {
+    rest = rest.replace(new RegExp(DIETARY_PATTERNS[tag].source, "gi"), " ");
+  }
+
+  // Use the last "in / near / around", so "chicken in red sauce in Austin"
+  // keeps "chicken in red sauce" as the dish.
+  let location = null;
+  const placeMatch = rest.match(/^(.*)\b(?:in|near|around)\s+(.+?)[\s.,!?]*$/i);
+  if (placeMatch) {
+    const place = placeMatch[2].trim();
+    if (!NOT_A_PLACE.test(place)) location = place;
+    rest = placeMatch[1];
+  }
+
+  let dish = rest
+    .replace(/[^\p{L}\p{N}'&\s-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  while (LEADING_FILLER.test(dish)) dish = dish.replace(LEADING_FILLER, "");
+  while (TRAILING_FILLER.test(dish)) dish = dish.replace(TRAILING_FILLER, "");
+
+  return { dish, maxPrice, location, dietary };
+}
+
+// Each search word with its singular form, so "tacos" also finds "Taco".
+function searchTerms(dish) {
+  return dish
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
+    .map((word) => {
+      if (/ies$/.test(word) && word.length > 4) return [word, `${word.slice(0, -3)}y`];
+      if (/(?:ch|sh|ss|x|z)es$/.test(word)) return [word.slice(0, -2)];
+      if (/[^s]s$/.test(word) && word.length > 3) return [word.slice(0, -1)];
+      return [word];
+    });
+}
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const asArray = (value) => (Array.isArray(value) ? value : []);
+
+function hasDietaryTag(row, tag, includeLikely) {
+  // Rows without tag arrays can't be checked here; the database already
+  // filtered on the first tag.
+  if (!Array.isArray(row.dietary)) return true;
+  return (
+    row.dietary.includes(tag) ||
+    (includeLikely && asArray(row.dietary_likely).includes(tag))
+  );
+}
+
+// All-time search counts per restaurant, used to rank results.
+async function searchCounts(db, keys) {
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      const { count } = await db
+        .from("search_events")
+        .select("*", { count: "exact", head: true })
+        .eq("cache_key", key);
+      return [key, count ?? 0];
+    }),
+  );
+  return new Map(entries);
+}
+
+async function restaurantDetails(db, keys) {
+  const { data, error } = await db
+    .from("menu_cache")
+    .select(
+      "cache_key, restaurant, location, officialWebsite:result->>officialWebsite, menuUrl:result->>menuUrl",
+    )
+    .in("cache_key", keys);
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.cache_key, row]));
+}
+
+// Only dishes the menu itself labels count for dietary filters, since people
+// may rely on this for allergies.
+export async function searchMeals(text, { location } = {}) {
+  const db = supabase();
+  if (!db) throw new Error("Meal search needs the menu cache, and Supabase is not configured.");
+
+  const includeLikely = false;
+  const parsed = parseMealQuery(text);
+  // The location field wins over any "in ___" typed into the meal box.
+  if (location?.trim()) parsed.location = location.trim();
+  const rows = await searchMenus(parsed.dish || String(text).trim(), {
+    maxPrice: parsed.maxPrice ?? undefined,
+    dietary: parsed.dietary[0],
+    location: parsed.location ?? undefined,
+    includeLikely,
+    limit: 60,
+  });
+
+  const candidates = (rows ?? [])
+    .filter((row) => row?.name)
+    .filter((row) => {
+      if (parsed.maxPrice == null) return true;
+      // Use the saved lowest price, or read it from the price text when the
+      // search function doesn't return price_min ("32.00" → 32).
+      const price = row.price_min ?? parsePrices(row.price_text).min;
+      return price != null && Number(price) <= parsed.maxPrice;
+    })
+    .filter((row) =>
+      parsed.dietary.every((tag) => hasDietaryTag(row, tag, includeLikely)),
+    );
+
+  // Only show dishes that actually name what was asked for. Embedding search
+  // always returns something, so "burger" would otherwise show salads too.
+  // No dish names it → no results (the page then invites adding restaurants).
+  const matchers = searchTerms(parsed.dish).map(
+    (variants) => new RegExp(`\\b(?:${variants.map(escapeRegExp).join("|")})`, "i"),
+  );
+  const textOf = (row) => [row.name, row.description, row.section].filter(Boolean).join(" ");
+  let matches = candidates;
+  let matchType = matchers.length ? "similar" : "all";
+  if (matchers.length) {
+    const every = candidates.filter((row) => matchers.every((m) => m.test(textOf(row))));
+    const some = candidates.filter((row) => matchers.some((m) => m.test(textOf(row))));
+    if (every.length) [matches, matchType] = [every, "exact"];
+    else if (some.length) [matches, matchType] = [some, "partial"];
+    else matches = [];
+  }
+
+  // Group dishes by restaurant, keeping the database's relevance order.
+  const groups = new Map();
+  matches.forEach((row, rank) => {
+    const key = row.cache_key ?? cacheKey(row.restaurant, row.location);
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        restaurant: row.restaurant ?? null,
+        location: row.location ?? null,
+        bestRank: rank,
+        seen: new Set(),
+        items: [],
+      });
+    }
+    const group = groups.get(key);
+    const itemId = `${row.name}|${row.price_text ?? ""}`.toLowerCase();
+    if (group.seen.has(itemId)) return;
+    group.seen.add(itemId);
+    group.items.push({
+      name: row.name,
+      section: row.section ?? null,
+      description: row.description ?? null,
+      price: row.price_text ?? null,
+      dietary: asArray(row.dietary),
+      likelyDietary: asArray(row.dietary_likely),
+    });
+  });
+
+  const keys = [...groups.keys()];
+  const [details, counts] = await Promise.all([
+    restaurantDetails(db, keys).catch((error) => {
+      console.error("Restaurant details failed:", error.message);
+      return new Map();
+    }),
+    searchCounts(db, keys).catch((error) => {
+      console.error("Search counts failed:", error.message);
+      return new Map();
+    }),
+  ]);
+
+  const restaurants = [...groups.values()]
+    .map(({ seen, ...group }) => {
+      const detail = details.get(group.key);
+      return {
+        ...group,
+        restaurant: detail?.restaurant ?? group.restaurant ?? "Unknown restaurant",
+        location: detail?.location ?? group.location ?? "",
+        officialWebsite: detail?.officialWebsite ?? null,
+        menuUrl: detail?.menuUrl ?? null,
+        searches: counts.get(group.key) ?? 0,
+      };
+    })
+    // Most-searched restaurants first; ties go to the closer match.
+    .sort((a, b) => b.searches - a.searches || a.bestRank - b.bestRank)
+    .map(({ bestRank, ...restaurant }) => restaurant);
+
+  return { query: String(text).trim(), parsed, matchType, restaurants };
+}
