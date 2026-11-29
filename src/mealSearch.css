@@ -43,6 +43,13 @@
   outline-offset: 2px;
 }
 
+/* The meal box's placeholder is an example, so fade it to set it apart
+   from typed text. */
+#meal-query::placeholder {
+  color: crimson;
+  opacity: 0.4;
+}
+
 /* Panels sit outside the hero, so bring the search area up under the tabs. */
 .search-panel .search-area {
   margin-top: clamp(1.5rem, 3vw, 3rem);
