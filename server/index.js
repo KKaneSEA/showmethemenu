@@ -57,6 +57,8 @@ function menuLinks(pageUrl, html) {
       return;
     try {
       const url = new URL(anchor.attr("href"), pageUrl);
+      // "#menu" jumps within the same page; treat it as that page.
+      url.hash = "";
       const label = anchor.text().replace(/\s+/g, " ").trim();
       if (
         url.origin === origin &&
@@ -102,6 +104,113 @@ function menuLinks(pageUrl, html) {
   }
 
   return [...links].map(([url, label]) => ({ url, label }));
+}
+
+// ---------- Restaurants with several locations ----------
+
+// Above this many, it's a chain: skip the picker and search as usual.
+const MAX_LOCATION_CHOICES = 10;
+const LOCATION_SECTION = "(?:locations?|restaurants|our-restaurants|visit(?:-us)?|find-us|stores)";
+const LOCATION_INDEX_PATH = new RegExp(`^/${LOCATION_SECTION}/?$`, "i");
+const LOCATION_PAGE_PATH = new RegExp(`^/${LOCATION_SECTION}/[^/]+/?$`, "i");
+const GENERIC_LINK_TEXT = /^(?:view|learn|more|details|see|menu|directions|order|visit|book|reserve)\b/i;
+
+const siteHost = (value) => new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+
+function slugLabel(url) {
+  const slug = new URL(url).pathname.replace(/\/$/, "").split("/").pop() || "";
+  return decodeURIComponent(slug)
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+// Links like /locations/queen-anne on the same site, plus the /locations
+// index page if there is one.
+function locationLinksOnPage(pageUrl, html) {
+  const $ = load(html);
+  const host = siteHost(pageUrl);
+  const found = new Map();
+  let indexUrl = null;
+
+  $("a[href]").each((_, element) => {
+    try {
+      const url = new URL($(element).attr("href"), pageUrl);
+      url.hash = "";
+      url.search = "";
+      if (!["http:", "https:"].includes(url.protocol) || siteHost(url) !== host) return;
+      if (LOCATION_INDEX_PATH.test(url.pathname)) {
+        indexUrl ||= url.toString();
+        return;
+      }
+      if (!LOCATION_PAGE_PATH.test(url.pathname)) return;
+      const key = url.pathname.replace(/\/$/, "").toLowerCase();
+      const text = $(element).text().replace(/\s+/g, " ").trim();
+      const label = text && !GENERIC_LINK_TEXT.test(text) && text.length <= 60 ? text : "";
+      const existing = found.get(key);
+      if (!existing || (!existing.label && label)) found.set(key, { url: url.toString(), label });
+    } catch {
+      /* Ignore malformed links. */
+    }
+  });
+
+  return { indexUrl, locations: [...found.values()] };
+}
+
+async function findLocationPages(homePage) {
+  let { indexUrl, locations } = locationLinksOnPage(homePage.url, homePage.html);
+  if (locations.length < 2 && indexUrl) {
+    try {
+      const index = await fetchPage(indexUrl);
+      locations = locationLinksOnPage(index.url, index.html).locations;
+    } catch {
+      /* No index page; keep what the homepage had. */
+    }
+  }
+  return locations.map(({ url, label }) => ({ url, label: label || slugLabel(url) }));
+}
+
+// ---------- Menu widgets hosted by other companies ----------
+
+// Menu services whose embed scripts load the menu from their own servers.
+// Their scripts and frames are read even though they're on another site.
+const MENU_WIDGET_HOSTS = /(?:^|\.)(?:imenupro\.com)$/i;
+
+function menuWidgetUrls(pageUrl, html) {
+  const $ = load(html);
+  const urls = new Set();
+  $("script[src], iframe[src]").each((_, element) => {
+    try {
+      const url = new URL($(element).attr("src"), pageUrl);
+      if (MENU_WIDGET_HOSTS.test(url.hostname) && validExternalUrl(url.toString()))
+        urls.add(url.toString());
+    } catch {
+      /* Ignore malformed widget URLs. */
+    }
+  });
+  return [...urls].slice(0, 4);
+}
+
+// Text and image URLs from a page's menu widgets, if it has any.
+async function menuWidgetContent(pageUrl, html) {
+  const texts = [];
+  const images = new Set();
+  for (const url of menuWidgetUrls(pageUrl, html)) {
+    const source = await fetchTextFile(url);
+    if (!source) continue;
+    const relevant = menuRelevantText(source);
+    if (relevant) texts.push(relevant);
+    for (const match of source.matchAll(
+      /(?:https?:)?\/\/[^'"()\s<>]+\.(?:jpe?g|png|webp)(?:\?[^'"()\s<>]*)?/gi,
+    )) {
+      try {
+        const image = new URL(match[0], url).toString();
+        if (!/logo|icon|favicon|sprite/i.test(image)) images.add(image);
+      } catch {
+        /* Ignore malformed image URLs. */
+      }
+    }
+  }
+  return { text: texts.join("\n\n").slice(0, 30_000) || null, images: [...images].slice(0, 8) };
 }
 
 function menuCandidates(pageUrl, html) {
@@ -393,38 +502,55 @@ async function normalizeMenuText(pageText, restaurant) {
 
 // Some restaurant sites publish the menu as scanned images (JPG/PNG, often
 // as CSS backgrounds) instead of text or a PDF. Collect those images.
+function imageSource($, element) {
+  const image = $(element);
+  const largestFromSrcset = (image.attr("srcset") || image.attr("data-srcset") || "")
+    .split(",")
+    .map((entry) => entry.trim().split(/\s+/)[0])
+    .filter(Boolean)
+    .pop();
+  return (
+    largestFromSrcset ||
+    image.attr("data-src") ||
+    image.attr("data-lazy-src") ||
+    image.attr("src")
+  );
+}
+
 function menuImageCandidates(pageUrl, html) {
   const $ = load(html);
-  const urls = new Set();
-  const add = (value) => {
+  // url → priority (0 = inside the page's menu section, 1 = anywhere else)
+  const urls = new Map();
+  const add = (value, priority = 1) => {
     if (!value || value.startsWith("data:")) return;
     try {
-      const url = new URL(value.trim(), pageUrl);
+      const url = new URL(value.trim(), pageUrl).toString();
       if (
-        validExternalUrl(url.toString()) &&
-        !/\.svg$|logo|icon|favicon|sprite|spacer/i.test(url.pathname)
+        validExternalUrl(url) &&
+        !/\.svg$|logo|icon|favicon|sprite|spacer|1x1|placeholder|blank\./i.test(
+          new URL(url).pathname,
+        ) &&
+        (!urls.has(url) || urls.get(url) > priority)
       ) {
-        urls.add(url.toString());
+        urls.set(url, priority);
       }
     } catch {
       /* Ignore malformed image URLs. */
     }
   };
 
-  $("img, input[type=image]").each((_, element) => {
-    const image = $(element);
-    const largestFromSrcset = (image.attr("srcset") || "")
-      .split(",")
-      .map((entry) => entry.trim().split(/\s+/)[0])
-      .filter(Boolean)
-      .pop();
-    add(
-      largestFromSrcset ||
-        image.attr("data-src") ||
-        image.attr("data-lazy-src") ||
-        image.attr("src"),
-    );
-  });
+  // Images inside the menu section come first, so hero photos and galleries
+  // don't use up the image limit. The section is the #menu anchor target, or
+  // the block around a heading like "On the Menu".
+  const menuHeadings = $("h1, h2, h3, h4").filter((_, heading) =>
+    /\bmenus?\b/i.test($(heading).text()),
+  );
+  $("#menu, [data-menu]")
+    .add(menuHeadings.parent())
+    .find("img, input[type=image]")
+    .each((_, element) => add(imageSource($, element), 0));
+
+  $("img, input[type=image]").each((_, element) => add(imageSource($, element)));
   $("a[href]").each((_, element) => {
     const href = $(element).attr("href") || "";
     if (/\.(jpe?g|png|webp|gif)(\?|$)/i.test(href)) add(href);
@@ -447,7 +573,13 @@ function menuImageCandidates(pageUrl, html) {
     add(match[1]);
   }
 
-  return [...urls].slice(0, 8);
+  // When the menu section has images, send only those: gallery photos just
+  // slow the reading down.
+  const entries = [...urls];
+  const inMenuSection = entries.filter(([, priority]) => priority === 0);
+  return (inMenuSection.length ? inMenuSection : entries)
+    .map(([url]) => url)
+    .slice(0, 8);
 }
 
 // Download the image ourselves and send it as a data URL, so hotlink
@@ -621,18 +753,54 @@ async function findMenuPage(restaurant, officialWebsite, candidateUrls) {
 
 // The full live search: find the website, crawl it, and parse the menu.
 // Returns the result object, or throws if the search can't run.
-async function runMenuSearch(restaurant, location, { debug: debugMode = false } = {}) {
+async function runMenuSearch(
+  restaurant,
+  location,
+  { debug: debugMode = false, locationPage = null, locationName = null } = {},
+) {
     const officialWebsite = await findOfficialWebsite(restaurant, location);
     if (!officialWebsite) throw new Error("No restaurant website was found.");
-    const homePage = await fetchPage(officialWebsite);
+    // A chosen location page must be on the restaurant's own website.
+    if (
+      locationPage &&
+      (!validExternalUrl(locationPage) || siteHost(locationPage) !== siteHost(officialWebsite))
+    ) {
+      throw new Error("That location page isn't on the restaurant's website.");
+    }
+    // With a location chosen, its page takes the homepage's place.
+    const homePage = await fetchPage(locationPage || officialWebsite);
     let menuUrl = null;
     let menuSections = null;
     const squareUrl = squareMenuUrl(homePage.url, homePage.html);
     let toastUrl = toastMenuUrl(homePage.url, homePage.html);
+    const displayName = locationPage ? `${restaurant} (${locationName})` : restaurant;
+    const locationRequest = locationPage
+      ? { locationPage, locationName, baseRestaurant: restaurant }
+      : null;
+
+    // Several locations, each with its own menu page: let the person pick one.
+    // Chains with more than MAX_LOCATION_CHOICES are searched as usual.
+    if (!locationPage) {
+      const locations = await findLocationPages(homePage);
+      if (locations.length >= 2 && locations.length <= MAX_LOCATION_CHOICES) {
+        return {
+          restaurant,
+          officialWebsite: homePage.url,
+          menuUrl: null,
+          menuSections: null,
+          squareMenuUrl: squareUrl,
+          toastMenuUrl: toastUrl,
+          otherMenus: [],
+          locations,
+          message: `${restaurant} has ${locations.length} locations. Choose one to see its menu.`,
+        };
+      }
+    }
 
     // Toast is the restaurant's live ordering menu. Prefer it over short menu
     // teasers or business details copied onto the restaurant's own website.
-    if (toastUrl) {
+    // (A location page is still read: its menu is usually right on it.)
+    if (toastUrl && !locationPage) {
       return {
         restaurant,
         officialWebsite: homePage.url,
@@ -647,41 +815,48 @@ async function runMenuSearch(restaurant, location, { debug: debugMode = false } 
 
     const debug = debugMode ? [] : null;
     const trace = (entry) => debug?.push(entry);
-    trace({ officialWebsite, homePage: homePage.url });
+    trace({ officialWebsite, homePage: homePage.url, locationPage });
     const pdfCandidates = new Set();
     const discoveredMenuLinks = menuLinks(homePage.url, homePage.html);
-    const candidates = menuCandidates(homePage.url, homePage.html);
-    const selectedMenuUrl = await findMenuPage(
-      restaurant,
-      homePage.url,
-      candidates,
-    );
-    // A homepage often has a short menu teaser. Check dedicated menu pages before it,
-    // so a teaser cannot be mistaken for the restaurant's full menu.
-    const dedicatedCandidates = candidates
-      .filter((url) => url !== homePage.url)
-      .sort(
-        (first, second) => menuPagePriority(first) - menuPagePriority(second),
+    let pagesToCheck;
+    let selectedMenuUrl = null;
+
+    if (locationPage) {
+      // The location page first (its menu is often on it), then its own menu
+      // links. Site-wide paths like /menu may belong to another location.
+      pagesToCheck = [
+        ...new Set([homePage.url, ...discoveredMenuLinks.map((link) => link.url)]),
+      ].slice(0, 8);
+    } else {
+      const candidates = menuCandidates(homePage.url, homePage.html);
+      selectedMenuUrl = await findMenuPage(restaurant, homePage.url, candidates);
+      // A homepage often has a short menu teaser. Check dedicated menu pages before it,
+      // so a teaser cannot be mistaken for the restaurant's full menu.
+      const dedicatedCandidates = candidates
+        .filter((url) => url !== homePage.url)
+        .sort(
+          (first, second) => menuPagePriority(first) - menuPagePriority(second),
+        );
+      const foodCandidates = dedicatedCandidates.filter(
+        (url) => !isBeverageMenuUrl(url),
       );
-    const foodCandidates = dedicatedCandidates.filter(
-      (url) => !isBeverageMenuUrl(url),
-    );
-    const beverageCandidates = dedicatedCandidates.filter(isBeverageMenuUrl);
-    const preferredMenuUrl =
-      selectedMenuUrl && selectedMenuUrl !== homePage.url
-        ? selectedMenuUrl
-        : null;
-    const pagesToCheck = [
-      ...new Set(
-        [
-          ...foodCandidates,
-          !isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
-          homePage.url,
-          ...beverageCandidates,
-          isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
-        ].filter(Boolean),
-      ),
-    ];
+      const beverageCandidates = dedicatedCandidates.filter(isBeverageMenuUrl);
+      const preferredMenuUrl =
+        selectedMenuUrl && selectedMenuUrl !== homePage.url
+          ? selectedMenuUrl
+          : null;
+      pagesToCheck = [
+        ...new Set(
+          [
+            ...foodCandidates,
+            !isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
+            homePage.url,
+            ...beverageCandidates,
+            isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
+          ].filter(Boolean),
+        ),
+      ];
+    }
 
     trace({ selectedMenuUrl, pagesToCheck });
     for (const candidate of pagesToCheck) {
@@ -716,9 +891,25 @@ async function runMenuSearch(restaurant, location, { debug: debugMode = false } 
             break;
           }
         }
+        // Pages other than the homepage (a chosen location page counts) get the
+        // slower checks below. Skipping the homepage keeps hero photos out.
+        const deepCheck = Boolean(locationPage) || page.url !== homePage.url;
+        // Menu services such as iMenuPro insert the menu with their own script.
+        const widget = deepCheck
+          ? await menuWidgetContent(page.url, page.html)
+          : { text: null, images: [] };
+        step.widgetImages = widget.images;
+        if (widget.text) {
+          const sections = await normalizeMenuText(widget.text, restaurant);
+          if (sections && isActualMenu(sections)) {
+            menuUrl = page.url;
+            menuSections = sections;
+            break;
+          }
+        }
         // No usable text or PDF: the menu may be built by JavaScript from a
         // script or data file on the same site.
-        if (page.url !== homePage.url) {
+        if (deepCheck) {
           const scripted = await scriptedMenuText(page.url, page.html);
           step.scripts = scripted.files;
           step.scriptTextLength = scripted.text?.length || 0;
@@ -733,9 +924,10 @@ async function runMenuSearch(restaurant, location, { debug: debugMode = false } 
           }
         }
         // Still nothing: the menu may be published as images.
-        // Skip the homepage here so hero photos aren't sent for every search.
-        if (page.url !== homePage.url) {
-          const imageUrls = menuImageCandidates(page.url, page.html);
+        if (deepCheck) {
+          const imageUrls = [
+            ...new Set([...widget.images, ...menuImageCandidates(page.url, page.html)]),
+          ].slice(0, 8);
           step.images = imageUrls;
           if (imageUrls.length) {
             const sections = await normalizeMenuImages(imageUrls, restaurant);
@@ -771,7 +963,8 @@ async function runMenuSearch(restaurant, location, { debug: debugMode = false } 
     }
 
     return {
-      restaurant,
+      restaurant: displayName,
+      ...(locationRequest ? { locationRequest } : {}),
       officialWebsite: homePage.url,
       menuUrl,
       menuSections,
@@ -796,6 +989,14 @@ async function runMenuSearch(restaurant, location, { debug: debugMode = false } 
     };
 }
 
+// Runs a live search. A location search crawls that location's page, using
+// the plain restaurant name to confirm the official website.
+function menuSearchRunner(name, place, options = {}) {
+  return options.locationPage
+    ? runMenuSearch(options.baseRestaurant || name, place, options)
+    : runMenuSearch(name, place, { debug: options.debug });
+}
+
 app.get("/api/menu-search", async (request, response) => {
   const restaurant = String(request.query.restaurant || "").trim();
   const location = String(request.query.location || "").trim();
@@ -804,11 +1005,22 @@ app.get("/api/menu-search", async (request, response) => {
       .status(400)
       .json({ error: "Enter both a restaurant and city, state, or country." });
 
+  // Set when someone picks one of a restaurant's locations.
+  const locationPage = String(request.query.locationPage || "").trim();
+  const locationName =
+    String(request.query.locationName || "").trim().slice(0, 80) || "Selected location";
+  const options = locationPage
+    ? { locationPage, locationName, baseRestaurant: restaurant }
+    : {};
+  // Each location is cached as its own restaurant, e.g. "Taylor Shellfish (Queen Anne)",
+  // so it also shows that way in meal search.
+  const name = locationPage ? `${restaurant} (${locationName})` : restaurant;
+
   try {
     // ?debug=1 skips the cache so you can trace a live crawl.
     const data = request.query.debug
-      ? await runMenuSearch(restaurant, location, { debug: true })
-      : await cachedMenuSearch(restaurant, location, runMenuSearch);
+      ? await menuSearchRunner(name, location, { ...options, debug: true })
+      : await cachedMenuSearch(name, location, menuSearchRunner, options);
     response.json(data);
   } catch (error) {
     response

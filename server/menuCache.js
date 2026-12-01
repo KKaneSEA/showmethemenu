@@ -163,9 +163,11 @@ async function clearRefreshing(db, key) {
 
 // ---------- Main entry point ----------
 
-export async function cachedMenuSearch(restaurant, location, runMenuSearch) {
+// options: { locationPage, locationName, baseRestaurant } when someone picked
+// one of a restaurant's locations; passed through to runMenuSearch.
+export async function cachedMenuSearch(restaurant, location, runMenuSearch, options = {}) {
   const db = supabase();
-  if (!db) return runMenuSearch(restaurant, location);
+  if (!db) return runMenuSearch(restaurant, location, options);
 
   const key = cacheKey(restaurant, location);
 
@@ -183,12 +185,12 @@ export async function cachedMenuSearch(restaurant, location, runMenuSearch) {
   } catch (error) {
     // If Supabase is down, fall back to a live search instead of failing.
     console.error("Cache lookup failed:", error.message);
-    return runMenuSearch(restaurant, location);
+    return runMenuSearch(restaurant, location, options);
   }
 
   // Never searched: crawl now, return the result, and save it in the background.
   if (!cached) {
-    const result = await runMenuSearch(restaurant, location);
+    const result = await runMenuSearch(restaurant, location, options);
     waitUntil(saveResult(db, key, restaurant, location, result));
     return { ...result, cache: "miss" };
   }
@@ -197,10 +199,15 @@ export async function cachedMenuSearch(restaurant, location, runMenuSearch) {
   const fresh = age < maxAgeFor(searches, cached.status);
 
   // Stale: return the saved menu now and refresh it in the background.
+  // A saved location menu refreshes from the same location page, even when
+  // it's reopened from meal search without the page in the request.
   if (!fresh && !cached.refreshing) {
+    const refreshOptions = options.locationPage
+      ? options
+      : cached.result?.locationRequest ?? {};
     await db.from("menu_cache").update({ refreshing: true }).eq("cache_key", key);
     waitUntil(
-      runMenuSearch(restaurant, location)
+      runMenuSearch(restaurant, location, refreshOptions)
         .then((result) => saveResult(db, key, restaurant, location, result))
         .catch(() => clearRefreshing(db, key)),
     );
@@ -313,6 +320,12 @@ const MEAT_OR_SEAFOOD =
 const ANIMAL_PRODUCT =
   /\b(?:eggs?|omelett?es?|frittata|quiche|cheeses?|butter|cream|milk|yogh?urt|honey|mayo|mayonnaise|ricotta|mozzarella|parmesan|burrata|feta|cheddar)\b/i;
 
+// "spicy" in a search is a requirement, not just another word to match:
+// the dish must say it's spicy or list something hot.
+const SPICY_QUERY = /\bspic(?:y|ier|iest)\b/gi;
+const SPICY_DISH =
+  /\b(?:spic(?:y|ier|iest)|chil(?:i|e|li)(?:es|s)?|jalape[nñ]os?|habaneros?|serranos?|chipotles?|harissa|sriracha|sambal|gochujang|gochugaru|szechuan|sichuan|mala|nduja|buffalo|arrabbiata|diavola|diavolo|cayenne|piri[- ]?piri|peri[- ]?peri|vindaloo|scotch bonnet|hot sauce|hot honey|red pepper flakes|calabrian|aleppo|jerk|wasabi|horseradish)\b/i;
+
 function excludedDietTags({ dish, dietary }) {
   const excluded = MEAT_OR_SEAFOOD.test(dish)
     ? ["vegan", "vegetarian"]
@@ -380,6 +393,11 @@ export async function searchMeals(text, { location } = {}) {
   });
 
   const excluded = excludedDietTags(parsed);
+  const textOf = (row) => [row.name, row.description, row.section].filter(Boolean).join(" ");
+  const wantsSpicy = SPICY_QUERY.test(parsed.dish);
+  SPICY_QUERY.lastIndex = 0;
+  // Words still to match once "spicy" is handled as a requirement.
+  const dishWords = parsed.dish.replace(SPICY_QUERY, " ").replace(/\s+/g, " ").trim();
   const candidates = (rows ?? [])
     .filter((row) => row?.name)
     .filter((row) => {
@@ -395,15 +413,15 @@ export async function searchMeals(text, { location } = {}) {
     .filter((row) => {
       const tags = [...asArray(row.dietary), ...asArray(row.dietary_likely)];
       return !excluded.some((tag) => tags.includes(tag));
-    });
+    })
+    .filter((row) => !wantsSpicy || SPICY_DISH.test(textOf(row)));
 
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
   // No dish names it → no results (the page then invites adding restaurants).
-  const matchers = searchTerms(parsed.dish).map(
+  const matchers = searchTerms(dishWords).map(
     (variants) => new RegExp(`\\b(?:${variants.map(escapeRegExp).join("|")})`, "i"),
   );
-  const textOf = (row) => [row.name, row.description, row.section].filter(Boolean).join(" ");
   let matches = candidates;
   let matchType = matchers.length ? "similar" : "all";
   if (matchers.length) {

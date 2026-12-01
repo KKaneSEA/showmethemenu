@@ -282,6 +282,92 @@
   letter-spacing: -0.02em;
 }
 
+/* ---------- Location picker (restaurants with several locations) ---------- */
+
+.location-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(95, 25, 20, 0.45);
+}
+
+.location-dialog {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: calc(100svh - 2.5rem);
+  overflow-y: auto;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 6px solid var(--ink);
+  border-radius: 10px;
+  background: sandybrown;
+  box-shadow: 8px 8px 0 rgba(95, 25, 20, 0.22);
+}
+
+.location-dialog h2 {
+  margin: 0 2.5rem 0 0;
+  color: crimson;
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.4rem, 3.5vw, 2.2rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.location-dialog > p {
+  margin: 0.75rem 0 0;
+  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.location-dialog .location-dialog-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.25rem;
+  min-height: 0;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: crimson;
+  background: rgba(255, 255, 255, 0.45);
+  font-size: 1.6rem;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.location-dialog .location-dialog-close:hover {
+  background: rgba(255, 255, 255, 0.8);
+  transform: none;
+}
+
+.location-choice-list {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.location-choice-list .location-choice {
+  width: 100%;
+  min-height: 0;
+  padding: 0.7em 0.9em;
+  border: 4px solid #fad0bf;
+  border-radius: 10px;
+  color: crimson;
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.menu-result .location-choice-list {
+  max-width: 34rem;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 600px) {

@@ -461,6 +461,59 @@ function MealSearch({ onOpenMenu, onFindMore }) {
   );
 }
 
+// Popup for restaurants with several locations: pick one to load its menu.
+function LocationChoiceDialog({ choices, onChoose, onClose }) {
+  const firstChoiceRef = useRef(null);
+
+  useEffect(() => {
+    firstChoiceRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="location-dialog-backdrop" onClick={onClose}>
+      <div
+        className="location-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="location-dialog-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="location-dialog-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          ×
+        </button>
+        <h2 id="location-dialog-title">Which {choices.restaurant}?</h2>
+        <p>This restaurant has {choices.locations.length} locations. Pick one to see its menu.</p>
+        <div className="location-choice-list">
+          {choices.locations.map((choice, index) => (
+            <button
+              key={choice.url}
+              ref={index === 0 ? firstChoiceRef : null}
+              type="button"
+              className="location-choice"
+              onClick={() => onChoose(choice)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState("menu");
   const tabRefs = useRef({});
@@ -469,16 +522,21 @@ function App() {
   const [searchResult, setSearchResult] = useState(null);
   const [searchError, setSearchError] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  // Set when a restaurant has several locations: { restaurant, place, locations }
+  const [locationChoices, setLocationChoices] = useState(null);
 
-  const searchForMenu = async (restaurantName, place) => {
+  // choice: one of the restaurant's locations, { url, label }, once picked.
+  const searchForMenu = async (restaurantName, place, choice = null) => {
     setSearchError("");
     setSearchResult(null);
+    setLocationChoices(null);
     setIsSearching(true);
 
     try {
       const query = new URLSearchParams({
         restaurant: restaurantName,
         location: place,
+        ...(choice ? { locationPage: choice.url, locationName: choice.label } : {}),
       });
       const response = await fetch(`/api/menu-search?${query}`);
       const data = await response.json().catch(() => null);
@@ -491,6 +549,13 @@ function App() {
       if (!data)
         throw new Error("The menu service returned an invalid response.");
       setSearchResult(data);
+      if (data.locations?.length) {
+        setLocationChoices({
+          restaurant: restaurantName,
+          place,
+          locations: data.locations,
+        });
+      }
     } catch (error) {
       setSearchError(error.message || "Menu search failed.");
     } finally {
@@ -531,6 +596,15 @@ function App() {
   return (
     <>
       <EyesTrail />
+      {locationChoices && (
+        <LocationChoiceDialog
+          choices={locationChoices}
+          onChoose={(choice) =>
+            searchForMenu(locationChoices.restaurant, locationChoices.place, choice)
+          }
+          onClose={() => setLocationChoices(null)}
+        />
+      )}
       <main className="poster">
         <section className="hero cake-hero" aria-label="Show Me the Menu">
           <h1 className="text-logo" aria-label="Show Me the Restaurant Menu!">
@@ -693,6 +767,23 @@ function App() {
                   ) : (
                     <>
                       {searchResult.message && <p>{searchResult.message}</p>}
+                      {/* Stays on the page if the popup is closed. */}
+                      {searchResult.locations?.length > 0 && (
+                        <div className="location-choice-list">
+                          {searchResult.locations.map((choice) => (
+                            <button
+                              key={choice.url}
+                              type="button"
+                              className="location-choice"
+                              onClick={() =>
+                                searchForMenu(restaurant, location, choice)
+                              }
+                            >
+                              {choice.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {searchResult.squareMenuUrl && (
                         <a
                           href={searchResult.squareMenuUrl}
