@@ -1,5 +1,30 @@
-/* Search tabs and the "Search for a meal" panel.
+/* Text logo, search tabs and the "Search for a meal" panel.
    Loaded after styles.css, so these rules build on its colors and type. */
+
+/* ---------- Text logo ---------- */
+
+/* Same style as the result headings (.menu-result h2, e.g. "SPICY MEAT"),
+   just larger. */
+.hero h1.text-logo {
+  max-width: none;
+  margin: 0 auto;
+  color: crimson;
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(2.2rem, 7vw, 6.5rem);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.text-logo span {
+  display: block;
+}
+
+.hero h1.text-logo span:last-child {
+  margin-left: 0;
+}
 
 /* ---------- Tabs ---------- */
 

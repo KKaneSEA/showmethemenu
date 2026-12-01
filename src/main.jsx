@@ -32,7 +32,8 @@ function EyesTrail() {
 
     const addEyes = (event) => {
       const now = performance.now();
-      if (now - lastSpawnRef.current < 99) return;
+      // One pair of eyes at most every 250 ms keeps the trail light.
+      if (now - lastSpawnRef.current < 250) return;
       lastSpawnRef.current = now;
 
       for (let index = 0; index < 1; index += 1) {
@@ -532,13 +533,10 @@ function App() {
       <EyesTrail />
       <main className="poster">
         <section className="hero cake-hero" aria-label="Show Me the Menu">
-          <img className="cake-title" src="/cake.png" alt="Show Me the Menu cake" />
-          {/*
-          <h1 id="page-title">
-            <span>show Me</span>
-            <span>the menu!</span>
+          <h1 className="text-logo" aria-label="Show Me the Restaurant Menu!">
+            <span>Show me the</span>
+            <span>Restaurant menu!</span>
           </h1>
-          */}
 
           <div className="mode-tabs" role="tablist" aria-label="Search type">
             {SEARCH_TABS.map((tab) => (

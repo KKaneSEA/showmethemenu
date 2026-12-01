@@ -305,6 +305,24 @@ function searchTerms(dish) {
     });
 }
 
+// A search for an animal food shouldn't return dishes tagged as free of it.
+// Meat and seafood rule out vegan and vegetarian dishes; eggs, dairy and honey
+// rule out vegan ones. Both labeled and "likely" tags count.
+const MEAT_OR_SEAFOOD =
+  /\b(?:meats?|meaty|beef|steaks?|pork|chicken|lamb|veal|venison|bison|goat|duck|goose|turkey|quail|rabbit|bacon|hams?|prosciutto|salami|pepperoni|sausages?|chorizo|brisket|ribs?|wings?|carnitas|pastrami|meatballs?|fish|salmon|tuna|cod|halibut|trout|bass|snapper|swordfish|mackerel|anchov(?:y|ies)|sardines?|eel|shrimps?|prawns?|crabs?|lobsters?|oysters?|clams?|mussels?|scallops?|octopus|squid|calamari|caviar|roe|seafood|shellfish)\b/i;
+const ANIMAL_PRODUCT =
+  /\b(?:eggs?|omelett?es?|frittata|quiche|cheeses?|butter|cream|milk|yogh?urt|honey|mayo|mayonnaise|ricotta|mozzarella|parmesan|burrata|feta|cheddar)\b/i;
+
+function excludedDietTags({ dish, dietary }) {
+  const excluded = MEAT_OR_SEAFOOD.test(dish)
+    ? ["vegan", "vegetarian"]
+    : ANIMAL_PRODUCT.test(dish)
+      ? ["vegan"]
+      : [];
+  // Asking for it outright ("vegan cheese") overrides the rule.
+  return excluded.filter((tag) => !dietary.includes(tag));
+}
+
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -361,6 +379,7 @@ export async function searchMeals(text, { location } = {}) {
     limit: 60,
   });
 
+  const excluded = excludedDietTags(parsed);
   const candidates = (rows ?? [])
     .filter((row) => row?.name)
     .filter((row) => {
@@ -372,7 +391,11 @@ export async function searchMeals(text, { location } = {}) {
     })
     .filter((row) =>
       parsed.dietary.every((tag) => hasDietaryTag(row, tag, includeLikely)),
-    );
+    )
+    .filter((row) => {
+      const tags = [...asArray(row.dietary), ...asArray(row.dietary_likely)];
+      return !excluded.some((tag) => tags.includes(tag));
+    });
 
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
