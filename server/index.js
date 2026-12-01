@@ -21,17 +21,44 @@ function validExternalUrl(value) {
   }
 }
 
-async function fetchPage(url) {
+// Node's fetch only says "fetch failed". Name the site and the reason instead,
+// and retry once when a connection drops.
+const RETRYABLE_NETWORK_ERROR =
+  /ECONNRESET|ETIMEDOUT|EPIPE|EAI_AGAIN|UND_ERR_SOCKET|UND_ERR_CONNECT_TIMEOUT/;
+
+async function fetchOrExplain(url, { timeoutMs, label, ...options }) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+      const code = error.cause?.code || error.cause?.name || "";
+      if (attempt === 1 && RETRYABLE_NETWORK_ERROR.test(code)) continue;
+      const host = new URL(url).hostname;
+      throw new Error(
+        error.name === "TimeoutError"
+          ? `${label} (${host}) took too long to respond.`
+          : `Couldn't reach ${label} (${host})${code ? `: ${code}` : ""}.`,
+      );
+    }
+  }
+}
+
+async function fetchPage(url, redirectsLeft = 5) {
   if (!validExternalUrl(url))
     throw new Error("The selected website is not a valid public URL.");
-  const response = await fetch(url, {
+  const response = await fetchOrExplain(url, {
     headers: { "User-Agent": "ShowMeTheMenu/1.0 (+menu discovery)" },
     redirect: "manual",
-    signal: AbortSignal.timeout(10_000),
+    timeoutMs: 10_000,
+    label: "the restaurant website",
   });
 
   if ([301, 302, 303, 307, 308].includes(response.status)) {
-    return fetchPage(new URL(response.headers.get("location"), url).toString());
+    if (redirectsLeft <= 0) throw new Error("The restaurant website redirects too many times.");
+    return fetchPage(
+      new URL(response.headers.get("location"), url).toString(),
+      redirectsLeft - 1,
+    );
   }
   if (!response.ok)
     throw new Error(`The restaurant website returned ${response.status}.`);
@@ -172,45 +199,114 @@ async function findLocationPages(homePage) {
 // ---------- Menu widgets hosted by other companies ----------
 
 // Menu services whose embed scripts load the menu from their own servers.
-// Their scripts and frames are read even though they're on another site.
-const MENU_WIDGET_HOSTS = /(?:^|\.)(?:imenupro\.com)$/i;
+// Their files are read even though they're on another site.
+// iMenuPro: a loader on imenupro.com plus one file per menu on Amazon S3,
+// e.g. https://s3.amazonaws.com/menupro/imp_<account>/<menu>.js
+function isMenuWidgetUrl(value) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return (
+      /(?:^|\.)imenupro\.com$/.test(host) ||
+      host === "menupro.s3.amazonaws.com" ||
+      (host === "s3.amazonaws.com" && url.pathname.startsWith("/menupro/"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Widget data files named anywhere in a page or script.
+const WIDGET_FILE_PATTERN =
+  /(?:https?:)?\/\/(?:[\w-]+\.)*(?:imenupro\.com|s3\.amazonaws\.com\/menupro|menupro\.s3\.amazonaws\.com)\/[^'"\s<>()\\]+?\.(?:js|json)(?:\?[^'"\s<>()\\]*)?(?=['"\s<>()\\]|$)/gi;
+
+function widgetFileUrls(text, baseUrl) {
+  const urls = [];
+  for (const match of text.matchAll(WIDGET_FILE_PATTERN)) {
+    try {
+      urls.push(new URL(match[0], baseUrl).toString());
+    } catch {
+      /* Ignore malformed widget URLs. */
+    }
+  }
+  return urls;
+}
 
 function menuWidgetUrls(pageUrl, html) {
   const $ = load(html);
   const urls = new Set();
   $("script[src], iframe[src]").each((_, element) => {
     try {
-      const url = new URL($(element).attr("src"), pageUrl);
-      if (MENU_WIDGET_HOSTS.test(url.hostname) && validExternalUrl(url.toString()))
-        urls.add(url.toString());
+      const url = new URL($(element).attr("src"), pageUrl).toString();
+      if (isMenuWidgetUrl(url) && validExternalUrl(url)) urls.add(url);
     } catch {
       /* Ignore malformed widget URLs. */
     }
   });
-  return [...urls].slice(0, 4);
+  widgetFileUrls(html, pageUrl).forEach((url) => urls.add(url));
+  return [...urls].slice(0, 6);
 }
 
-// Text and image URLs from a page's menu widgets, if it has any.
+// Menu text inside a widget file. iMenuPro keeps the menu as escaped HTML in
+// a JavaScript string; unescape it and strip the tags.
+function widgetPlainText(source) {
+  const unescaped = source
+    .replace(/\\\r?\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\(['"/])/g, "$1");
+  // A space before each tag keeps "Fries</span><span>3.00" from becoming
+  // "Fries3.00", where the price can't be found.
+  const text = load(`<div>${unescaped.replace(/</g, " <")}</div>`)
+    .text()
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n");
+  const prices = [...text.matchAll(pricePattern)];
+  if (prices.length < 3) return null;
+  const start = Math.max(0, prices[0].index - 4_000);
+  const end = Math.min(text.length, prices[prices.length - 1].index + 2_000);
+  return text.slice(start, end).slice(0, 30_000);
+}
+
+// Text, images and the files read, from a page's menu widgets (if any).
+// Follows widget files that load other widget files, up to six in all.
 async function menuWidgetContent(pageUrl, html) {
+  const queue = menuWidgetUrls(pageUrl, html);
+  const fetched = [];
   const texts = [];
   const images = new Set();
-  for (const url of menuWidgetUrls(pageUrl, html)) {
-    const source = await fetchTextFile(url);
+
+  while (queue.length && fetched.length < 6) {
+    const url = queue.shift();
+    if (fetched.includes(url)) continue;
+    fetched.push(url);
+    // S3 often serves these without a JavaScript content type, so accept any.
+    const source = await fetchTextFile(url, { anyType: true });
     if (!source) continue;
-    const relevant = menuRelevantText(source);
-    if (relevant) texts.push(relevant);
+
+    widgetFileUrls(source, url)
+      .filter((next) => !fetched.includes(next) && !queue.includes(next))
+      .forEach((next) => queue.push(next));
+
+    const text = widgetPlainText(source);
+    if (text) texts.push(text);
+
     for (const match of source.matchAll(
-      /(?:https?:)?\/\/[^'"()\s<>]+\.(?:jpe?g|png|webp)(?:\?[^'"()\s<>]*)?/gi,
+      /(?:https?:)?\/\/[^'"()\s<>\\]+\.(?:jpe?g|png|webp)(?:\?[^'"()\s<>\\]*)?/gi,
     )) {
       try {
         const image = new URL(match[0], url).toString();
-        if (!/logo|icon|favicon|sprite/i.test(image)) images.add(image);
+        if (!/logo|icon|favicon|sprite|powered-by|badge/i.test(image)) images.add(image);
       } catch {
         /* Ignore malformed image URLs. */
       }
     }
   }
-  return { text: texts.join("\n\n").slice(0, 30_000) || null, images: [...images].slice(0, 8) };
+
+  return {
+    files: fetched,
+    text: texts.join("\n\n").slice(0, 30_000) || null,
+    images: [...images].slice(0, 8),
+  };
 }
 
 function menuCandidates(pageUrl, html) {
@@ -370,14 +466,15 @@ async function openaiResponse(body) {
       "OpenAI search is not configured. Add OPENAI_API_KEY to .env.",
     );
 
-  const response = await fetch("https://api.openai.com/v1/responses", {
+  const response = await fetchOrExplain("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     // Reading menu images takes longer than plain text.
-    signal: AbortSignal.timeout(60_000),
+    timeoutMs: 60_000,
+    label: "OpenAI",
     body: JSON.stringify({
       model: process.env.OPENAI_SEARCH_MODEL || "gpt-5.4-mini",
       ...body,
@@ -604,7 +701,7 @@ async function imageAsDataUrl(url) {
 }
 
 // Fetch a same-site script or data file as text (JS, JSON, plain text, HTML).
-async function fetchTextFile(url) {
+async function fetchTextFile(url, { anyType = false } = {}) {
   if (!validExternalUrl(url)) return null;
   try {
     const response = await fetch(url, {
@@ -613,7 +710,7 @@ async function fetchTextFile(url) {
     });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") || "";
-    if (!/javascript|json|text\/|ecmascript/.test(type)) return null;
+    if (!anyType && !/javascript|json|text\/|ecmascript/.test(type)) return null;
     const text = await response.text();
     return text.length > 3_000_000 ? null : text;
   } catch {
@@ -897,10 +994,13 @@ async function runMenuSearch(
         // Menu services such as iMenuPro insert the menu with their own script.
         const widget = deepCheck
           ? await menuWidgetContent(page.url, page.html)
-          : { text: null, images: [] };
+          : { files: [], text: null, images: [] };
+        step.widgetFiles = widget.files;
         step.widgetImages = widget.images;
+        step.widgetTextLength = widget.text?.length || 0;
         if (widget.text) {
           const sections = await normalizeMenuText(widget.text, restaurant);
+          step.widgetSections = sections?.length || 0;
           if (sections && isActualMenu(sections)) {
             menuUrl = page.url;
             menuSections = sections;
