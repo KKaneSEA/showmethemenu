@@ -575,7 +575,7 @@ const MENU_FORMAT = {
 };
 
 function menuInstructions(restaurant, source) {
-  return `You are preparing a restaurant FOOD menu for display. The following is ${source} from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. For each item, put dietary labels the menu explicitly marks (including symbol or abbreviation legends such as GF, V, VG, DF) in "dietary". Put categories the item very likely fits from its listed ingredients, but that the menu does not label, in "likelyDietary"; be conservative and leave it empty when ingredients are unclear (for example, a sauce or batter that may contain gluten or dairy). Never put the same tag in both. If this does not contain an actual food menu (for example, it is only a photo of food or a logo), return an empty sections array.`;
+  return `You are preparing a restaurant FOOD menu for display. The following is ${source} from ${restaurant}'s website. Organize its food into menu sections and items. Preserve every item name, price, option, and description exactly where possible. Keep variant pricing (such as Chicken 15; Prawns 18) together in the price field. If this contains both food and beverages, return the food sections only: exclude wine, cocktails, beer, coffee, and other beverage-only sections. Remove navigation, marketing copy, contact details, legal text, and unrelated content. Business hours, opening times, and schedules are never a menu. For each item, put dietary labels the menu explicitly marks (including symbol or abbreviation legends such as GF, V, VG, DF) in "dietary". Put categories the item very likely fits from its listed ingredients, but that the menu does not label, in "likelyDietary"; be conservative and leave it empty when ingredients are unclear (for example, a sauce or batter that may contain gluten or dairy). Never put the same tag in both. If this does not contain an actual food menu (for example, it is only a photo of food or a logo, or it is programming code), return an empty sections array. Never turn source code into menu items.`;
 }
 
 async function menuSectionsFromInput(input) {
@@ -670,11 +670,10 @@ function menuImageCandidates(pageUrl, html) {
     add(match[1]);
   }
 
-  // When the menu section has images, send only those: gallery photos just
-  // slow the reading down.
-  const entries = [...urls];
-  const inMenuSection = entries.filter(([, priority]) => priority === 0);
-  return (inMenuSection.length ? inMenuSection : entries)
+  // Menu-section images first, then the rest, as before. (Not only the menu
+  // section: on many sites "#menu" or a "Menu" heading is the navigation.)
+  return [...urls]
+    .sort((first, second) => first[1] - second[1])
     .map(([url]) => url)
     .slice(0, 8);
 }
@@ -766,7 +765,12 @@ async function scriptedMenuText(pageUrl, html) {
   }
 
   const files = [...urls]
-    .filter((url) => !/jquery|bootstrap|analytics|gtag|google|polyfill|modernizr/i.test(url))
+    .filter(
+      (url) =>
+        !/jquery|bootstrap|analytics|gtag|google|polyfill|modernizr|vendor|manifest|runtime|chunk-vendors|maps?\.js|locations-map/i.test(
+          url,
+        ),
+    )
     .slice(0, 8);
   const parts = [];
   const inlineMenu = menuRelevantText(inlineScripts);
@@ -810,6 +814,17 @@ function isActualMenu(sections) {
   const itemText = items
     .map((item) => `${item.name} ${item.price} ${item.description}`)
     .join(" ");
+
+  // Minified JavaScript can slip through as "dishes"; reject menus that are
+  // mostly code.
+  // Only patterns menus never use: semicolons, braces and "(GF)"-style
+  // brackets are common in real dish descriptions, so they don't count.
+  const looksLikeCode = (text) =>
+    /\)\s*\{|\bfunction\s*\(|=>|&&|\|\||[!=]==|\breturn\s+[\w!([]|\bvar\s+\w+\s*=|\bundefined\b/.test(
+      text,
+    );
+  const codeItems = items.filter((item) => looksLikeCode(`${item.name} ${item.description}`));
+  if (items.length && codeItems.length / items.length >= 0.3) return false;
 
   return (
     titles.length > 0 &&
