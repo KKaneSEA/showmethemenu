@@ -2,6 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { waitUntil } from "@vercel/functions";
 
 const DAY = 24 * 60 * 60 * 1000;
+// Meal search hides restaurants whose menu is older than this.
+const MEAL_SEARCH_MAX_AGE = 30 * DAY;
 const EMBEDDING_MODEL = "text-embedding-3-small"; // 1536 dimensions, must match schema.sql
 
 // Connects to the "show-me-the-restaurant-menu" Supabase project through
@@ -478,7 +480,7 @@ async function restaurantDetails(db, keys) {
   const { data, error } = await db
     .from("menu_cache")
     .select(
-      "cache_key, restaurant, location, officialWebsite:result->>officialWebsite, menuUrl:result->>menuUrl",
+      "cache_key, restaurant, location, fetched_at, officialWebsite:result->>officialWebsite, menuUrl:result->>menuUrl",
     )
     .in("cache_key", keys);
   if (error) throw error;
@@ -587,7 +589,15 @@ export async function searchMeals(text, { location } = {}) {
     }),
   ]);
 
+  // Menus not checked in over 30 days are left out of meal search: their
+  // dishes or prices may be out of date. A menu search for the restaurant
+  // refreshes it, and its dishes come back.
+  const tooOld = (detail) =>
+    detail?.fetched_at &&
+    Date.now() - new Date(detail.fetched_at).getTime() > MEAL_SEARCH_MAX_AGE;
+
   const restaurants = [...groups.values()]
+    .filter((group) => !tooOld(details.get(group.key)))
     .map(({ seen, ...group }) => {
       const detail = details.get(group.key);
       return {
