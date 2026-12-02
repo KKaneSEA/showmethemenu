@@ -323,10 +323,19 @@ const ANIMAL_PRODUCT =
   /\b(?:eggs?|omelett?es?|frittata|quiche|cheeses?|butter|cream|milk|yogh?urt|honey|mayo|mayonnaise|ricotta|mozzarella|parmesan|burrata|feta|cheddar)\b/i;
 
 // "spicy" in a search is a requirement, not just another word to match:
-// the dish must say it's spicy or list something hot.
+// the dish must say it's spicy or list something hot. (Horseradish and
+// black pepper are sharp, not spicy, so they don't count.)
 const SPICY_QUERY = /\bspic(?:y|ier|iest)\b/gi;
 const SPICY_DISH =
-  /\b(?:spic(?:y|ier|iest)|chil(?:i|e|li)(?:es|s)?|jalape[nñ]os?|habaneros?|serranos?|chipotles?|harissa|sriracha|sambal|gochujang|gochugaru|szechuan|sichuan|mala|nduja|buffalo|arrabbiata|diavola|diavolo|cayenne|piri[- ]?piri|peri[- ]?peri|vindaloo|scotch bonnet|hot sauce|hot honey|red pepper flakes|calabrian|aleppo|jerk|wasabi|horseradish)\b/i;
+  /\b(?:spic(?:y|ier|iest)|chil(?:i|e|li)(?:es|s)?|jalape[nñ]os?|habaneros?|serranos?|chipotles?|harissa|sriracha|sambal|gochujang|gochugaru|szechuan|sichuan|mala|nduja|buffalo|arrabbiata|diavola|diavolo|cayenne|piri[- ]?piri|peri[- ]?peri|vindaloo|scotch bonnet|hot sauce|hot honey|red pepper flakes|calabrian|aleppo|jerk|wasabi)\b/i;
+
+// Words on the spicy list that aren't spicy in these phrases: buffalo
+// mozzarella is cheese from water buffalo, not buffalo-wing sauce.
+const NOT_SPICY = /\b(?:water[\s-]+)?buffalo[\s-]+(?:mozzarella|burrata|ricotta|milk|cheese|yogh?urt|stracciatella)\b|\bwater[\s-]+buffalo\b/gi;
+
+function looksSpicy(text) {
+  return SPICY_DISH.test(text.replace(NOT_SPICY, " "));
+}
 
 function excludedDietTags({ dish, dietary }) {
   const excluded = MEAT_OR_SEAFOOD.test(dish)
@@ -516,7 +525,7 @@ export async function searchMeals(text, { location } = {}) {
       const tags = [...asArray(row.dietary), ...asArray(row.dietary_likely)];
       return !excluded.some((tag) => tags.includes(tag));
     })
-    .filter((row) => !wantsSpicy || SPICY_DISH.test(textOf(row)));
+    .filter((row) => !wantsSpicy || looksSpicy(textOf(row)));
 
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
