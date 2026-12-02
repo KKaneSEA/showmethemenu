@@ -28,6 +28,8 @@
 
 /* ---------- Tabs ---------- */
 
+/* Dark ink outline like the meal cards; crimson text, with the selected tab
+   on a pale-pink fill. */
 .mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -35,15 +37,16 @@
   max-width: 1120px;
   margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
   padding: 0.4rem;
-  border: 4px solid #fad0bf;
-  border-radius: 14px;
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .mode-tabs .mode-tab {
   min-height: 0;
   padding: 0.6em 0.8em;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: crimson;
   background: transparent;
   font-size: clamp(0.95rem, 2vw, 1.6rem);
@@ -78,6 +81,38 @@
 /* Panels sit outside the hero, so bring the search area up under the tabs. */
 .search-panel .search-area {
   margin-top: clamp(1.5rem, 3vw, 3rem);
+}
+
+/* ---------- Search forms (both tabs) ---------- */
+
+/* Fields match the meal cards: dark ink outline, light fill. */
+.search-panel form input {
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Go! is a crimson button, like the rank badges and filter chips. */
+.search-panel form > button {
+  border: 4px solid crimson;
+  border-radius: 10px;
+  color: #fad0bf;
+  background: crimson;
+}
+
+.search-panel form > button:hover {
+  background: #b8183a;
+  border-color: #b8183a;
+}
+
+.search-panel form > button:disabled {
+  color: #fad0bf;
+  background: crimson;
+  opacity: 0.45;
+}
+
+.search-panel .location-options {
+  border-radius: 10px;
 }
 
 /* ---------- Meal results ---------- */
@@ -300,7 +335,7 @@
   max-height: calc(100svh - 2.5rem);
   overflow-y: auto;
   padding: clamp(1.25rem, 3vw, 2rem);
-  border: 6px solid var(--ink);
+  border: 4px solid var(--ink);
   border-radius: 10px;
   background: sandybrown;
   box-shadow: 8px 8px 0 rgba(95, 25, 20, 0.22);
@@ -355,8 +390,8 @@
   width: 100%;
   min-height: 0;
   padding: 0.7em 0.9em;
-  border: 4px solid #fad0bf;
-  border-radius: 10px;
+  border: 3px solid crimson;
+  border-radius: 8px;
   color: crimson;
   font-size: clamp(1rem, 2vw, 1.3rem);
   letter-spacing: -0.025em;
@@ -371,7 +406,9 @@
 /* ---------- Small screens ---------- */
 
 @media (max-width: 600px) {
-  .mode-tabs {
+  .mode-tabs,
+  .search-panel form input,
+  .search-panel form > button {
     border-width: 3px;
   }
 
