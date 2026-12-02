@@ -456,7 +456,19 @@ function extractMenuText(html) {
   const menuSection = exactMenuSection.length
     ? exactMenuSection
     : $(genericMenuSections[0]);
-  const text = visibleText($, menuSection.length ? menuSection : "main, body");
+  let text = visibleText($, menuSection.length ? menuSection : "main, body");
+  // Some site builders (e.g. Squarespace tabbed menus) split a menu over
+  // several blocks, so the block picked above can hold only the first section
+  // ("Small Plates"). When it has few prices and the page has at least twice
+  // as many, read the page's main content instead.
+  if (menuSection.length) {
+    const countPrices = (value) => [...value.matchAll(pricePattern)].length;
+    const sectionPrices = countPrices(text);
+    const pageText = visibleText($, "main, body");
+    if (sectionPrices < 15 && countPrices(pageText) >= Math.max(2 * sectionPrices, 6)) {
+      text = pageText;
+    }
+  }
   return text.length >= 80 ? text : null;
 }
 
@@ -630,7 +642,7 @@ function menuImageCandidates(pageUrl, html) {
   const add = (value, priority = 1) => {
     if (!value || value.startsWith("data:")) return;
     try {
-      const url = new URL(value.trim(), pageUrl).toString();
+      const url = fullSizeImageUrl(new URL(value.trim(), pageUrl).toString());
       if (
         validExternalUrl(url) &&
         !/\.svg$|logo|icon|favicon|sprite|spacer|1x1|placeholder|blank\./i.test(
@@ -676,6 +688,14 @@ function menuImageCandidates(pageUrl, html) {
     add(match[1]);
   }
 
+  // Wix lists each picture's file name in page data ("uri":"cf77b4_…~mv2.jpg");
+  // the full picture is on static.wixstatic.com/media/.
+  if (/wixstatic\.com/.test(html)) {
+    for (const match of html.matchAll(/"uri"\s*:\s*"([\w~.-]+\.(?:jpe?g|png|webp))"/gi)) {
+      add(`https://static.wixstatic.com/media/${match[1]}`);
+    }
+  }
+
   // Catch images referenced only from JavaScript (rollovers, sliders, etc.).
   for (const match of html.matchAll(
     /['"(]([^'"()\s<>]+\.(?:jpe?g|png|webp|gif))(?:\?[^'"()\s<>]*)?['")]/gi,
@@ -691,6 +711,21 @@ function menuImageCandidates(pageUrl, html) {
     .map(([url]) => url)
     .slice(0, 4);
   return [...pageOrder, ...extraMenuImages];
+}
+
+// Wix serves resized or blurred copies, e.g.
+// static.wixstatic.com/media/<file>/v1/fill/w_49,h_63,blur_2/<file>; the part
+// before "/v1/" is the full-size picture. Other images are left as they are.
+function fullSizeImageUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.hostname === "static.wixstatic.com" && url.pathname.includes("/v1/")) {
+      return `${url.origin}${url.pathname.slice(0, url.pathname.indexOf("/v1/"))}`;
+    }
+  } catch {
+    /* Leave it as it is. */
+  }
+  return value;
 }
 
 // Download the image ourselves and send it as a data URL, so hotlink
@@ -918,22 +953,11 @@ async function runMenuSearch(
     });
 
     // Toast is the restaurant's live ordering menu. Prefer it over short menu
-    // teasers or business details copied onto the restaurant's own website.
-    // (A location page is still read: its menu is usually right on it.)
-    if (toastUrl && !locationPage) {
-      // A Toast link isn't a readable menu; offer the locations alongside it.
-      if (offerLocations) return locationPicker();
-      return {
-        restaurant,
-        officialWebsite: homePage.url,
-        menuUrl: null,
-        menuSections: null,
-        squareMenuUrl: squareUrl,
-        toastMenuUrl: toastUrl,
-        otherMenus: [],
-        message: "Toast menu found for this restaurant.",
-      };
-    }
+    // teasers or business details copied onto the restaurant's own website:
+    // with a Toast link, the homepage isn't read as a menu, but dedicated menu
+    // pages (like /menu) still are. If none has a readable menu, the result is
+    // the Toast link, as before. (A location page is always read.)
+    const toastOnHomepage = Boolean(toastUrl) && !locationPage;
 
     const debug = debugMode ? [] : null;
     const trace = (entry) => debug?.push(entry);
@@ -985,7 +1009,8 @@ async function runMenuSearch(
       ];
     }
 
-    trace({ selectedMenuUrl, pagesToCheck });
+    if (toastOnHomepage) pagesToCheck = pagesToCheck.filter((url) => url !== homePage.url);
+    trace({ selectedMenuUrl, pagesToCheck, toastOnHomepage });
     for (const candidate of pagesToCheck) {
       const step = { candidate };
       trace(step);
@@ -995,7 +1020,9 @@ async function runMenuSearch(
         toastUrl ||= toastMenuUrl(page.url, page.html);
         const pagePdfCandidates = pdfMenuCandidates(page.url, page.html);
         pagePdfCandidates.forEach((url) => pdfCandidates.add(url));
-        for (const pdfUrl of pagePdfCandidates) {
+        // Drinks PDFs (e.g. WineNov25.pdf) aren't read ahead of the page's own
+        // text; they're still tried at the very end if nothing else works.
+        for (const pdfUrl of pagePdfCandidates.filter((url) => !isBeverageMenuUrl(url))) {
           const pdfText = await extractPdfText(pdfUrl);
           if (!pdfText) continue;
           const sections = await normalizeMenuText(pdfText, restaurant);
@@ -1077,7 +1104,11 @@ async function runMenuSearch(
     }
 
     if (!menuSections) {
-      for (const pdfUrl of pdfCandidates) {
+      // Food PDFs first, drinks PDFs last.
+      const orderedPdfs = [...pdfCandidates].sort(
+        (first, second) => Number(isBeverageMenuUrl(first)) - Number(isBeverageMenuUrl(second)),
+      );
+      for (const pdfUrl of orderedPdfs) {
         try {
           const pdfText = await extractPdfText(pdfUrl);
           if (!pdfText) continue;
@@ -1114,7 +1145,9 @@ async function runMenuSearch(
       ...(debug ? { debug } : {}),
       message: menuSections
         ? null
-        : squareUrl
+        : toastOnHomepage
+          ? "Toast menu found for this restaurant."
+          : squareUrl
           ? "Square menu found for this restaurant."
           : toastUrl
             ? "Toast menu found for this restaurant."

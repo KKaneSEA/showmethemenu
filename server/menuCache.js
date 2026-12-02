@@ -336,6 +336,106 @@ function excludedDietTags({ dish, dietary }) {
   return excluded.filter((tag) => !dietary.includes(tag));
 }
 
+// Phrases where a word doesn't mean the food itself: "vanilla bean" isn't
+// beans, "cream cheese" isn't a cheese dish, "rice paper" isn't rice.
+// These are removed from a dish's text before that word is checked.
+const NOT_THE_FOOD = {
+  bean: /\b(?:vanilla|coffee|cocoa|cacao|jelly|espresso)[\s-]+beans?\b/gi,
+  // Also "ricotta cheesecake", which would otherwise match through "ricotta".
+  cheese: /\bcream[\s-]+cheese\b|\b(?:\p{L}+[\s-]+)?cheesecakes?\b/giu,
+  rice: /\brice[\s-]+(?:paper|wine|vinegar|flour|crackers?|noodles?)\b/gi,
+  // "Nut-free" and "no nuts" mean the opposite; water chestnuts aren't nuts.
+  nut: /\b(?:tree[\s-]+)?nuts?[\s-]*free\b|\b(?:no|without|contains\s+no)\s+(?:tree\s+)?nuts?\b|\bwater[\s-]+chestnuts?\b/gi,
+  // A splash of fish sauce doesn't make a fish dish.
+  fish: /\bfish[\s-]+sauce\b/gi,
+  seafood: /\bfish[\s-]+sauce\b|\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
+  shellfish: /\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
+  oyster: /\boyster[\s-]+(?:sauce|mushrooms?)\b/gi,
+};
+
+// Kinds of a food that count as a match for the general word: a "cheese"
+// search also finds feta and cheddar dishes. Add words here to widen a search.
+const FOOD_FAMILIES = {
+  cheese: [
+    "cheddar", "feta", "mozzarella", "burrata", "ricotta", "parmesan", "parmigiano",
+    "pecorino", "gruyere", "gruyère", "comte", "comté", "brie", "camembert", "gouda",
+    "manchego", "halloumi", "gorgonzola", "roquefort", "stilton", "provolone", "fontina",
+    "taleggio", "mascarpone", "chevre", "chèvre", "queso", "cotija", "paneer", "raclette",
+    "emmental", "havarti", "monterey jack", "pepper jack", "swiss", "american",
+    "stracciatella", "labneh", "boursin", "fromage",
+  ],
+  meat: [
+    "beef", "steak", "pork", "lamb", "veal", "venison", "bison", "goat", "duck",
+    "chicken", "turkey", "bacon", "ham", "prosciutto", "salami", "pepperoni",
+    "sausage", "chorizo", "brisket", "ribs", "short rib", "carnitas", "pastrami",
+    "burger", "lardon", "guanciale", "pancetta", "mortadella",
+  ],
+  fish: [
+    "salmon", "tuna", "cod", "halibut", "trout", "bass", "snapper", "swordfish",
+    "mackerel", "anchovy", "anchovies", "sardine", "branzino", "sole", "hamachi",
+    "yellowtail", "albacore", "black cod", "sablefish", "rockfish", "catfish", "tilapia",
+    "sea bream", "dorade", "turbot", "monkfish", "mahi mahi", "mahi", "barramundi",
+    "flounder", "fluke", "haddock", "pollock", "herring", "lox", "gravlax", "ahi",
+    "bluefin", "arctic char", "smelt", "eel", "unagi", "sashimi", "crudo", "poke",
+    "ceviche", "fishcake", "fish and chips",
+  ],
+  nut: [
+    "almond", "walnut", "pecan", "pistachio", "cashew", "hazelnut", "peanut",
+    "macadamia", "pine nut", "pignoli", "brazil nut", "chestnut", "marcona",
+    "nutella", "praline", "marzipan", "frangipane", "gianduja", "romesco", "pesto",
+    "satay", "dukkah",
+  ],
+  seafood: [
+    "fish", "salmon", "tuna", "cod", "halibut", "shrimp", "prawn", "crab", "lobster",
+    "oyster", "clam", "mussel", "scallop", "octopus", "squid", "calamari", "uni",
+    "caviar", "roe", "geoduck", "langoustine", "crawfish",
+  ],
+  shellfish: [
+    "shrimp", "prawn", "crab", "lobster", "oyster", "clam", "mussel", "scallop",
+    "geoduck", "langoustine", "crawfish",
+  ],
+  pasta: [
+    "spaghetti", "linguine", "fettuccine", "tagliatelle", "pappardelle", "rigatoni",
+    "penne", "fusilli", "orecchiette", "bucatini", "cavatelli", "gnocchi", "ravioli",
+    "tortellini", "lasagna", "lasagne", "agnolotti", "mafaldine", "paccheri", "macaroni",
+    "cacio e pepe", "carbonara",
+  ],
+  noodle: ["ramen", "udon", "soba", "pho", "pad thai", "lo mein", "chow mein", "glass noodle"],
+  mushroom: [
+    "shiitake", "chanterelle", "maitake", "oyster mushroom", "porcini", "morel",
+    "cremini", "portobello", "enoki", "truffle",
+  ],
+};
+
+// Seafood covers every kind of fish and shellfish.
+FOOD_FAMILIES.seafood = [
+  ...new Set([
+    ...FOOD_FAMILIES.seafood,
+    ...FOOD_FAMILIES.fish,
+    ...FOOD_FAMILIES.shellfish,
+    "shellfish",
+  ]),
+];
+
+// Matches a search word as a whole word, plurals included: "cheese" finds
+// "cheeses" but not "cheesecake", "egg" not "eggplant", "pea" not "peach".
+// Meatballs still count for "meat". Kinds of the food (FOOD_FAMILIES) count too.
+function wordMatcher(variants) {
+  const words = [
+    ...variants,
+    ...variants.flatMap((variant) => FOOD_FAMILIES[variant] ?? []),
+  ].map((word) => escapeRegExp(word).replace(/ /g, "[\\s-]+"));
+  // Letter-aware edges, so accented words like "comté" match as whole words.
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${words.join("|")})(?:s|es|balls?)?(?![\\p{L}\\p{N}])`,
+    "iu",
+  );
+  const ignore = variants.map((variant) => NOT_THE_FOOD[variant]).find(Boolean);
+  return {
+    test: (text) => pattern.test(ignore ? text.replace(ignore, " ") : text),
+  };
+}
+
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -419,14 +519,18 @@ export async function searchMeals(text, { location } = {}) {
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
   // No dish names it → no results (the page then invites adding restaurants).
-  const matchers = searchTerms(dishWords).map(
-    (variants) => new RegExp(`\\b(?:${variants.map(escapeRegExp).join("|")})`, "i"),
-  );
+  const matchers = searchTerms(dishWords).map(wordMatcher);
   let matches = candidates;
   let matchType = matchers.length ? "similar" : "all";
   if (matchers.length) {
-    const every = candidates.filter((row) => matchers.every((m) => m.test(textOf(row))));
-    const some = candidates.filter((row) => matchers.some((m) => m.test(textOf(row))));
+    const hits = (row) => matchers.filter((m) => m.test(textOf(row))).length;
+    const every = candidates.filter((row) => hits(row) === matchers.length);
+    // Close matches only for longer searches, and only missing one word:
+    // "mango rice" needs both words, so plain rice dishes don't show.
+    const some =
+      matchers.length >= 3
+        ? candidates.filter((row) => hits(row) >= matchers.length - 1)
+        : [];
     if (every.length) [matches, matchType] = [every, "exact"];
     else if (some.length) [matches, matchType] = [some, "partial"];
     else matches = [];

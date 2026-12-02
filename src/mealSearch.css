@@ -205,6 +205,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Restaurant menu tab only: descriptions stay clear of the price column (it
+   sits above their right end), with a little room below the name and price. */
+.menu-result .menu-section li p {
+  margin-top: 0.4rem;
+  padding-right: clamp(4.5rem, 12%, 7rem);
+}
+
 .menu-result .menu-item-heading span {
   flex: 0 1 auto;
   min-width: 0;
