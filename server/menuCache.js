@@ -25,12 +25,14 @@ export function cacheKey(restaurant, location) {
   return `${clean(restaurant)}|${clean(location)}`;
 }
 
-// Popularity tiers: 0–4 searches in 7 days → 5 days, 5–19 → 2 days, 20+ → 1 day.
+// Popularity tiers: 0–9 searches in 7 days → 7 days, 10–49 → 4 days,
+// 50+ → 3 days. Menus are never refreshed more often than every 3 days.
+// A search that found no menu is retried after 3 days.
 function maxAgeFor(searches, status) {
-  if (status === "not_found") return 1 * DAY;
-  if (searches >= 20) return 1 * DAY;
-  if (searches >= 5) return 2 * DAY;
-  return 5 * DAY;
+  if (status === "not_found") return 3 * DAY;
+  if (searches >= 50) return 3 * DAY;
+  if (searches >= 10) return 4 * DAY;
+  return 7 * DAY;
 }
 
 async function recentSearchCount(db, key) {

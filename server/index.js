@@ -966,6 +966,8 @@ async function runMenuSearch(
     const discoveredMenuLinks = menuLinks(homePage.url, homePage.html);
     let pagesToCheck;
     let selectedMenuUrl = null;
+    // Pages to add once the first ones are checked (see below).
+    let laterPages = null;
 
     if (locationPage) {
       // The location page first (its menu is often on it), then its own menu
@@ -980,7 +982,6 @@ async function runMenuSearch(
       ].slice(0, 8);
     } else {
       const candidates = menuCandidates(homePage.url, homePage.html);
-      selectedMenuUrl = await findMenuPage(restaurant, homePage.url, candidates);
       // A homepage often has a short menu teaser. Check dedicated menu pages before it,
       // so a teaser cannot be mistaken for the restaurant's full menu.
       const dedicatedCandidates = candidates
@@ -992,26 +993,54 @@ async function runMenuSearch(
         (url) => !isBeverageMenuUrl(url),
       );
       const beverageCandidates = dedicatedCandidates.filter(isBeverageMenuUrl);
-      const preferredMenuUrl =
-        selectedMenuUrl && selectedMenuUrl !== homePage.url
-          ? selectedMenuUrl
-          : null;
-      pagesToCheck = [
-        ...new Set(
-          [
-            ...foodCandidates,
-            !isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
-            homePage.url,
-            ...beverageCandidates,
-            isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
-          ].filter(Boolean),
-        ),
-      ];
+      pagesToCheck = [...new Set(foodCandidates)];
+      // The page OpenAI picks (a web search) is only checked after the food
+      // pages above, so it's only looked up when none of them had a menu.
+      // Same pages in the same order as before; the search is just skipped
+      // when it couldn't change the result.
+      laterPages = async () => {
+        try {
+          selectedMenuUrl = await findMenuPage(restaurant, homePage.url, candidates);
+        } catch (error) {
+          // Carry on with the remaining pages instead of failing the search.
+          trace({ findMenuPageError: error.message });
+        }
+        const preferredMenuUrl =
+          selectedMenuUrl && selectedMenuUrl !== homePage.url
+            ? selectedMenuUrl
+            : null;
+        trace({ selectedMenuUrl });
+        return [
+          ...new Set(
+            [
+              !isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
+              homePage.url,
+              ...beverageCandidates,
+              isBeverageMenuUrl(preferredMenuUrl || "") && preferredMenuUrl,
+            ].filter(Boolean),
+          ),
+        ];
+      };
     }
 
-    if (toastOnHomepage) pagesToCheck = pagesToCheck.filter((url) => url !== homePage.url);
-    trace({ selectedMenuUrl, pagesToCheck, toastOnHomepage });
-    for (const candidate of pagesToCheck) {
+    const checked = new Set();
+    const usable = (urls) =>
+      urls.filter(
+        (url) => !checked.has(url) && !(toastOnHomepage && url === homePage.url),
+      );
+    const queue = usable(pagesToCheck);
+    trace({ pagesToCheck: queue, toastOnHomepage });
+    while (true) {
+      if (!queue.length) {
+        if (menuSections || !laterPages) break;
+        const more = usable(await laterPages());
+        laterPages = null;
+        trace({ laterPages: more });
+        if (!more.length) break;
+        queue.push(...more);
+      }
+      const candidate = queue.shift();
+      checked.add(candidate);
       const step = { candidate };
       trace(step);
       try {
