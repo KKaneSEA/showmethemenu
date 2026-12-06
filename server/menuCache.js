@@ -15,15 +15,20 @@ function supabase() {
   if (client !== undefined) return client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
-  client = url && key
-    ? createClient(url, key, { auth: { persistSession: false } })
-    : null;
+  client =
+    url && key
+      ? createClient(url, key, { auth: { persistSession: false } })
+      : null;
   if (!client) console.warn("Supabase not configured: menu caching is off.");
   return client;
 }
 
 export function cacheKey(restaurant, location) {
-  const clean = (s) => String(s ?? "").toLowerCase().trim().replace(/\s+/g, " ");
+  const clean = (s) =>
+    String(s ?? "")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
   return `${clean(restaurant)}|${clean(location)}`;
 }
 
@@ -83,13 +88,16 @@ function flattenItems(result) {
       if (!item.name?.trim()) continue;
       const { min, max } = parsePrices(item.price);
       // Labeled: what OpenAI saw marked on the menu, plus a keyword check as backup.
-      const labeled = [...new Set([
-        ...(Array.isArray(item.dietary) ? item.dietary : []),
-        ...dietaryTags(item.name, item.description, sectionName),
-      ])];
+      const labeled = [
+        ...new Set([
+          ...(Array.isArray(item.dietary) ? item.dietary : []),
+          ...dietaryTags(item.name, item.description, sectionName),
+        ]),
+      ];
       // Likely: OpenAI's judgment from ingredients, minus anything already labeled.
-      const likely = (Array.isArray(item.likelyDietary) ? item.likelyDietary : [])
-        .filter((tag) => !labeled.includes(tag));
+      const likely = (
+        Array.isArray(item.likelyDietary) ? item.likelyDietary : []
+      ).filter((tag) => !labeled.includes(tag));
       items.push({
         section: sectionName,
         name: item.name.trim(),
@@ -120,7 +128,9 @@ async function embed(texts) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(data?.error?.message || `Embedding failed: ${response.status}`);
+    throw new Error(
+      data?.error?.message || `Embedding failed: ${response.status}`,
+    );
   return data.data.map((d) => d.embedding);
 }
 
@@ -131,7 +141,9 @@ function embeddingText(item) {
     item.section && `Section: ${item.section}`,
     item.dietary.length && `Dietary: ${item.dietary.join(", ")}`,
     item.dietary_likely.length && `Likely: ${item.dietary_likely.join(", ")}`,
-  ].filter(Boolean).join(". ");
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 // ---------- Saving ----------
@@ -142,7 +154,9 @@ async function saveResult(db, key, restaurant, location, result) {
   // If embedding fails, still save the menu; it gets vectors on the next refresh.
   try {
     const vectors = await embed(items.map(embeddingText));
-    items.forEach((item, i) => { item.embedding = vectors[i]; });
+    items.forEach((item, i) => {
+      item.embedding = vectors[i];
+    });
   } catch (error) {
     console.error("Embedding skipped:", error.message);
   }
@@ -162,14 +176,22 @@ async function saveResult(db, key, restaurant, location, result) {
 }
 
 async function clearRefreshing(db, key) {
-  await db.from("menu_cache").update({ refreshing: false }).eq("cache_key", key);
+  await db
+    .from("menu_cache")
+    .update({ refreshing: false })
+    .eq("cache_key", key);
 }
 
 // ---------- Main entry point ----------
 
 // options: { locationPage, locationName, baseRestaurant } when someone picked
 // one of a restaurant's locations; passed through to runMenuSearch.
-export async function cachedMenuSearch(restaurant, location, runMenuSearch, options = {}) {
+export async function cachedMenuSearch(
+  restaurant,
+  location,
+  runMenuSearch,
+  options = {},
+) {
   const db = supabase();
   if (!db) return runMenuSearch(restaurant, location, options);
 
@@ -208,8 +230,11 @@ export async function cachedMenuSearch(restaurant, location, runMenuSearch, opti
   if (!fresh && !cached.refreshing) {
     const refreshOptions = options.locationPage
       ? options
-      : cached.result?.locationRequest ?? {};
-    await db.from("menu_cache").update({ refreshing: true }).eq("cache_key", key);
+      : (cached.result?.locationRequest ?? {});
+    await db
+      .from("menu_cache")
+      .update({ refreshing: true })
+      .eq("cache_key", key);
     waitUntil(
       runMenuSearch(restaurant, location, refreshOptions)
         .then((result) => saveResult(db, key, restaurant, location, result))
@@ -255,15 +280,36 @@ const LEADING_FILLER =
   /^(?:i want|i'm craving|im craving|craving|find me|find|show me|looking for|and|or|with|a|an|some|the)\s+/i;
 const TRAILING_FILLER = /\s+(?:and|or|with|for|that|is|are)$/i;
 const STOP_WORDS = new Set([
-  "the", "and", "with", "for", "some", "any", "best", "good", "great", "cheap",
-  "food", "dish", "dishes", "meal", "meals", "place", "places", "spot", "spots",
-  "restaurant", "restaurants", "something",
+  "the",
+  "and",
+  "with",
+  "for",
+  "some",
+  "any",
+  "best",
+  "good",
+  "great",
+  "cheap",
+  "food",
+  "dish",
+  "dishes",
+  "meal",
+  "meals",
+  "place",
+  "places",
+  "spot",
+  "spots",
+  "restaurant",
+  "restaurants",
+  "something",
 ]);
 
 // Splits a free-text meal search into a dish, a price limit, a place and
 // dietary needs. Each part is optional.
 export function parseMealQuery(text) {
-  let rest = ` ${String(text ?? "").replace(/\s+/g, " ").trim()} `;
+  let rest = ` ${String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()} `;
 
   let maxPrice = null;
   for (const pattern of PRICE_LIMIT_PATTERNS) {
@@ -309,7 +355,8 @@ function searchTerms(dish) {
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
     .map((word) => {
-      if (/ies$/.test(word) && word.length > 4) return [word, `${word.slice(0, -3)}y`];
+      if (/ies$/.test(word) && word.length > 4)
+        return [word, `${word.slice(0, -3)}y`];
       if (/(?:ch|sh|ss|x|z)es$/.test(word)) return [word.slice(0, -2)];
       if (/[^s]s$/.test(word) && word.length > 3) return [word.slice(0, -1)];
       return [word];
@@ -333,7 +380,8 @@ const SPICY_DISH =
 
 // Words on the spicy list that aren't spicy in these phrases: buffalo
 // mozzarella is cheese from water buffalo, not buffalo-wing sauce.
-const NOT_SPICY = /\b(?:water[\s-]+)?buffalo[\s-]+(?:mozzarella|burrata|ricotta|milk|cheese|yogh?urt|stracciatella)\b|\bwater[\s-]+buffalo\b/gi;
+const NOT_SPICY =
+  /\b(?:water[\s-]+)?buffalo[\s-]+(?:mozzarella|burrata|ricotta|milk|cheese|yogh?urt|stracciatella)\b|\bwater[\s-]+buffalo\b/gi;
 
 function looksSpicy(text) {
   return SPICY_DISH.test(text.replace(NOT_SPICY, " "));
@@ -361,7 +409,8 @@ const NOT_THE_FOOD = {
   nut: /\b(?:tree[\s-]+)?nuts?[\s-]*free\b|\b(?:no|without|contains\s+no)\s+(?:tree\s+)?nuts?\b|\bwater[\s-]+chestnuts?\b/gi,
   // A splash of fish sauce doesn't make a fish dish.
   fish: /\bfish[\s-]+sauce\b/gi,
-  seafood: /\bfish[\s-]+sauce\b|\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
+  seafood:
+    /\bfish[\s-]+sauce\b|\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
   shellfish: /\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
   oyster: /\boyster[\s-]+(?:sauce|mushrooms?)\b/gi,
 };
@@ -370,53 +419,233 @@ const NOT_THE_FOOD = {
 // search also finds feta and cheddar dishes. Add words here to widen a search.
 const FOOD_FAMILIES = {
   cheese: [
-    "cheddar", "feta", "mozzarella", "burrata", "ricotta", "parmesan", "parmigiano",
-    "pecorino", "gruyere", "gruyère", "comte", "comté", "brie", "camembert", "gouda",
-    "manchego", "halloumi", "gorgonzola", "roquefort", "stilton", "provolone", "fontina",
-    "taleggio", "mascarpone", "chevre", "chèvre", "queso", "cotija", "paneer", "raclette",
-    "emmental", "havarti", "monterey jack", "pepper jack", "swiss", "american",
-    "stracciatella", "labneh", "boursin", "fromage",
+    "cheddar",
+    "feta",
+    "mozzarella",
+    "burrata",
+    "ricotta",
+    "parmesan",
+    "parmigiano",
+    "pecorino",
+    "gruyere",
+    "gruyère",
+    "comte",
+    "comté",
+    "brie",
+    "camembert",
+    "gouda",
+    "manchego",
+    "halloumi",
+    "gorgonzola",
+    "roquefort",
+    "stilton",
+    "provolone",
+    "fontina",
+    "taleggio",
+    "mascarpone",
+    "chevre",
+    "chèvre",
+    "queso",
+    "cotija",
+    "paneer",
+    "raclette",
+    "emmental",
+    "havarti",
+    "monterey jack",
+    "pepper jack",
+    "swiss",
+    "american",
+    "stracciatella",
+    "labneh",
+    "boursin",
+    "fromage",
   ],
   meat: [
-    "beef", "steak", "pork", "lamb", "veal", "venison", "bison", "goat", "duck",
-    "chicken", "turkey", "bacon", "ham", "prosciutto", "salami", "pepperoni",
-    "sausage", "chorizo", "brisket", "ribs", "short rib", "carnitas", "pastrami",
-    "burger", "lardon", "guanciale", "pancetta", "mortadella",
+    "beef",
+    "steak",
+    "pork",
+    "lamb",
+    "veal",
+    "venison",
+    "bison",
+    "goat",
+    "duck",
+    "chicken",
+    "turkey",
+    "bacon",
+    "ham",
+    "prosciutto",
+    "salami",
+    "pepperoni",
+    "sausage",
+    "chorizo",
+    "brisket",
+    "ribs",
+    "short rib",
+    "carnitas",
+    "pastrami",
+    "burger",
+    "lardon",
+    "guanciale",
+    "pancetta",
+    "mortadella",
   ],
   fish: [
-    "salmon", "tuna", "cod", "halibut", "trout", "bass", "snapper", "swordfish",
-    "mackerel", "anchovy", "anchovies", "sardine", "branzino", "sole", "hamachi",
-    "yellowtail", "albacore", "black cod", "sablefish", "rockfish", "catfish", "tilapia",
-    "sea bream", "dorade", "turbot", "monkfish", "mahi mahi", "mahi", "barramundi",
-    "flounder", "fluke", "haddock", "pollock", "herring", "lox", "gravlax", "ahi",
-    "bluefin", "arctic char", "smelt", "eel", "unagi", "sashimi", "crudo", "poke",
-    "ceviche", "fishcake", "fish and chips",
+    "salmon",
+    "tuna",
+    "cod",
+    "halibut",
+    "trout",
+    "bass",
+    "snapper",
+    "swordfish",
+    "mackerel",
+    "anchovy",
+    "anchovies",
+    "sardine",
+    "branzino",
+    "sole",
+    "hamachi",
+    "yellowtail",
+    "albacore",
+    "black cod",
+    "sablefish",
+    "rockfish",
+    "catfish",
+    "tilapia",
+    "sea bream",
+    "dorade",
+    "turbot",
+    "monkfish",
+    "mahi mahi",
+    "mahi",
+    "barramundi",
+    "flounder",
+    "fluke",
+    "haddock",
+    "pollock",
+    "herring",
+    "lox",
+    "gravlax",
+    "ahi",
+    "bluefin",
+    "arctic char",
+    "smelt",
+    "eel",
+    "unagi",
+    "sashimi",
+    "crudo",
+    "poke",
+    "ceviche",
+    "fishcake",
+    "fish and chips",
   ],
   nut: [
-    "almond", "walnut", "pecan", "pistachio", "cashew", "hazelnut", "peanut",
-    "macadamia", "pine nut", "pignoli", "brazil nut", "chestnut", "marcona",
-    "nutella", "praline", "marzipan", "frangipane", "gianduja", "romesco", "pesto",
-    "satay", "dukkah",
+    "almond",
+    "walnut",
+    "pecan",
+    "pistachio",
+    "cashew",
+    "hazelnut",
+    "peanut",
+    "macadamia",
+    "pine nut",
+    "pignoli",
+    "brazil nut",
+    "chestnut",
+    "marcona",
+    "nutella",
+    "praline",
+    "marzipan",
+    "frangipane",
+    "gianduja",
+    "romesco",
+    "pesto",
+    "satay",
+    "dukkah",
   ],
   seafood: [
-    "fish", "salmon", "tuna", "cod", "halibut", "shrimp", "prawn", "crab", "lobster",
-    "oyster", "clam", "mussel", "scallop", "octopus", "squid", "calamari", "uni",
-    "caviar", "roe", "geoduck", "langoustine", "crawfish",
+    "fish",
+    "salmon",
+    "tuna",
+    "cod",
+    "halibut",
+    "shrimp",
+    "prawn",
+    "crab",
+    "lobster",
+    "oyster",
+    "clam",
+    "mussel",
+    "scallop",
+    "octopus",
+    "squid",
+    "calamari",
+    "uni",
+    "caviar",
+    "roe",
+    "geoduck",
+    "langoustine",
+    "crawfish",
   ],
   shellfish: [
-    "shrimp", "prawn", "crab", "lobster", "oyster", "clam", "mussel", "scallop",
-    "geoduck", "langoustine", "crawfish",
+    "shrimp",
+    "prawn",
+    "crab",
+    "lobster",
+    "oyster",
+    "clam",
+    "mussel",
+    "scallop",
+    "geoduck",
+    "langoustine",
+    "crawfish",
   ],
   pasta: [
-    "spaghetti", "linguine", "fettuccine", "tagliatelle", "pappardelle", "rigatoni",
-    "penne", "fusilli", "orecchiette", "bucatini", "cavatelli", "gnocchi", "ravioli",
-    "tortellini", "lasagna", "lasagne", "agnolotti", "mafaldine", "paccheri", "macaroni",
-    "cacio e pepe", "carbonara",
+    "spaghetti",
+    "linguine",
+    "fettuccine",
+    "tagliatelle",
+    "pappardelle",
+    "rigatoni",
+    "penne",
+    "fusilli",
+    "orecchiette",
+    "bucatini",
+    "cavatelli",
+    "gnocchi",
+    "ravioli",
+    "tortellini",
+    "lasagna",
+    "lasagne",
+    "agnolotti",
+    "mafaldine",
+    "paccheri",
+    "macaroni",
+    "cacio e pepe",
+    "carbonara",
   ],
-  noodle: ["ramen", "udon", "soba", "pho", "pad thai", "lo mein", "chow mein", "glass noodle"],
+  noodle: [
+    "ramen",
+    "udon",
+    "soba",
+    "pho",
+    "pad thai",
+    "lo mein",
+    "chow mein",
+    "glass noodle",
+  ],
   mushroom: [
-    "shiitake", "chanterelle", "maitake", "oyster mushroom", "porcini", "morel",
-    "cremini", "portobello", "enoki", "truffle",
+    "shiitake",
+    "chanterelle",
+    "maitake",
+    "oyster mushroom",
+    "porcini",
+    "morel",
+    "cremini",
+    "portobello",
+    "enoki",
+    "truffle",
   ],
 };
 
@@ -491,7 +720,10 @@ async function restaurantDetails(db, keys) {
 // may rely on this for allergies.
 export async function searchMeals(text, { location } = {}) {
   const db = supabase();
-  if (!db) throw new Error("Meal search needs the menu cache, and Supabase is not configured.");
+  if (!db)
+    throw new Error(
+      "Meal search needs the menu cache, and Supabase is not configured.",
+    );
 
   const includeLikely = false;
   const parsed = parseMealQuery(text);
@@ -506,11 +738,23 @@ export async function searchMeals(text, { location } = {}) {
   });
 
   const excluded = excludedDietTags(parsed);
-  const textOf = (row) => [row.name, row.description, row.section].filter(Boolean).join(" ");
+  const textOf = (row) =>
+    [row.name, row.description, row.section].filter(Boolean).join(" ");
   const wantsSpicy = SPICY_QUERY.test(parsed.dish);
   SPICY_QUERY.lastIndex = 0;
   // Words still to match once "spicy" is handled as a requirement.
-  const dishWords = parsed.dish.replace(SPICY_QUERY, " ").replace(/\s+/g, " ").trim();
+  const dishWords = parsed.dish
+    .replace(SPICY_QUERY, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const searchWords = searchTerms(dishWords).flat();
+  const mealTimeDish =
+    searchWords.length && !/\b(?:breakfast|brunch)\b/i.test(parsed.dish)
+      ? new RegExp(
+          `\\b(?:breakfast|brunch)[\\s-]+(?:${searchWords.map(escapeRegExp).join("|")})`,
+          "i",
+        )
+      : null;
   const candidates = (rows ?? [])
     .filter((row) => row?.name)
     .filter((row) => {
@@ -527,7 +771,11 @@ export async function searchMeals(text, { location } = {}) {
       const tags = [...asArray(row.dietary), ...asArray(row.dietary_likely)];
       return !excluded.some((tag) => tags.includes(tag));
     })
-    .filter((row) => !wantsSpicy || looksSpicy(textOf(row)));
+    .filter((row) => !wantsSpicy || looksSpicy(textOf(row)))
+    // "Breakfast burrito" or "brunch sandwich" in a dish's name is its own
+    // dish: left out of a plain "burrito" search, shown when the search says
+    // breakfast or brunch.
+    .filter((row) => !mealTimeDish || !mealTimeDish.test(row.name ?? ""));
 
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
@@ -602,7 +850,8 @@ export async function searchMeals(text, { location } = {}) {
       const detail = details.get(group.key);
       return {
         ...group,
-        restaurant: detail?.restaurant ?? group.restaurant ?? "Unknown restaurant",
+        restaurant:
+          detail?.restaurant ?? group.restaurant ?? "Unknown restaurant",
         location: detail?.location ?? group.location ?? "",
         officialWebsite: detail?.officialWebsite ?? null,
         menuUrl: detail?.menuUrl ?? null,
