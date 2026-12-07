@@ -691,6 +691,21 @@ function hasDietaryTag(row, tag, includeLikely) {
   );
 }
 
+// Add-ons and modifiers: "Add Bacon", "Add-on Avocado", "+ Fried Egg",
+// "Side of Ranch", "Extra Cheese", "Substitute Fries", "Make it a Double",
+// "Upgrade to Truffle Fries". "Extra Large Pizza" and "Italian Sub" stay.
+const ADD_ON_NAME =
+  /^\s*(?:\+|add\b|add[\s-]*ons?\b|side\s+of\b|substitute\b|sub\s+(?:in|for|out)\b|swap\b|upgrade\b|make\s+it\b|extra\s+(?!large|long|tall|thick|crispy|spicy|hot\b))/i;
+// Whole sections that hold only extras ("Add-Ons", "Extras", "Toppings").
+const ADD_ON_SECTION =
+  /^\s*(?:add[\s-]*ons?|extras|modifiers|toppings|additions|enhancements|substitutions|make\s+it\s+a\s+meal)\s*$/i;
+
+function isAddOn(row) {
+  return (
+    ADD_ON_NAME.test(row.name ?? "") || ADD_ON_SECTION.test(row.section ?? "")
+  );
+}
+
 // All-time search counts per restaurant, used to rank results.
 async function searchCounts(db, keys) {
   const entries = await Promise.all(
@@ -775,7 +790,10 @@ export async function searchMeals(text, { location } = {}) {
     // "Breakfast burrito" or "brunch sandwich" in a dish's name is its own
     // dish: left out of a plain "burrito" search, shown when the search says
     // breakfast or brunch.
-    .filter((row) => !mealTimeDish || !mealTimeDish.test(row.name ?? ""));
+    .filter((row) => !mealTimeDish || !mealTimeDish.test(row.name ?? ""))
+    // "Add Bacon" or "Add Tartar or Coleslaw" is an extra for another dish,
+    // not a meal, even when it sits under "Seafood" or "Cheeseburgers".
+    .filter((row) => !isAddOn(row));
 
   // Only show dishes that actually name what was asked for. Embedding search
   // always returns something, so "burger" would otherwise show salads too.
@@ -795,6 +813,17 @@ export async function searchMeals(text, { location } = {}) {
     if (every.length) [matches, matchType] = [every, "exact"];
     else if (some.length) [matches, matchType] = [some, "partial"];
     else matches = [];
+
+    // A dish that names the food itself ranks above one that only matched
+    // through its section heading (a side listed under "Seafood").
+    const ownText = (row) =>
+      [row.name, row.description].filter(Boolean).join(" ");
+    const direct = (row) =>
+      matchers.filter((m) => m.test(ownText(row))).length === hits(row);
+    matches = [
+      ...matches.filter(direct),
+      ...matches.filter((row) => !direct(row)),
+    ];
   }
 
   // Group dishes by restaurant, keeping the database's relevance order.
