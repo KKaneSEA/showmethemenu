@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>FAQ – Show me the Restaurant Menu</title>
+    <meta
+      name="description"
+      content="Questions about Show me the Restaurant Menu: where menus come from, how often they're updated, meal search, dietary labels and privacy."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,700;9..40,800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Same colors and type as the app (styles.css). */
+      :root {
+        --ink: #5f1914;
+        --crimson: crimson;
+        --crimson-dark: #b8183a;
+        --cream: #fad0bf;
+        --sand: sandybrown;
+        --fill: rgba(255, 255, 255, 0.08);
+        --fill-strong: rgba(255, 255, 255, 0.3);
+        --line: rgba(95, 25, 20, 0.22);
+        color: var(--ink);
+        background: var(--sand);
+        font-family: "DM Sans", Arial, sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 1.25rem;
+      }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      :focus-visible {
+        outline: 4px solid var(--ink);
+        outline-offset: 3px;
+      }
+
+      .page {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: clamp(2rem, 5vw, 3.5rem) 1.25rem 4rem;
+      }
+
+      /* ---------- Header ---------- */
+
+      .header {
+        padding-bottom: clamp(1.5rem, 4vw, 2.25rem);
+        text-align: center;
+      }
+
+      .logo {
+        display: inline-block;
+        color: var(--crimson);
+        font-family: "Archivo Black", Impact, sans-serif;
+        font-size: clamp(1.6rem, 6vw, 3.4rem);
+        letter-spacing: -0.06em;
+        line-height: 1;
+        text-decoration: none;
+        text-transform: uppercase;
+      }
+
+      .logo span {
+        display: block;
+      }
+
+      .logo:hover {
+        opacity: 0.85;
+      }
+
+      /* ---------- Box ---------- */
+
+      .faq-container {
+        padding: clamp(1.4rem, 4vw, 2.5rem);
+        border: 4px solid var(--ink);
+        border-radius: 10px;
+        background: var(--fill);
+      }
+
+      .faq-title {
+        color: var(--crimson);
+        font-family: "Archivo Black", Impact, sans-serif;
+        font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+        letter-spacing: -0.05em;
+        line-height: 1.05;
+        text-transform: uppercase;
+      }
+
+      .faq-subtitle {
+        margin-top: 0.5rem;
+        font-size: clamp(1rem, 2vw, 1.15rem);
+        font-weight: 700;
+      }
+
+      .faq-group {
+        margin-top: clamp(2rem, 5vw, 2.75rem);
+      }
+
+      .faq-group-title {
+        padding-bottom: 0.45rem;
+        border-bottom: 3px solid var(--ink);
+        font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        text-transform: uppercase;
+      }
+
+      .faq-item {
+        padding: 1.1rem 0;
+      }
+
+      .faq-item + .faq-item {
+        border-top: 2px dashed var(--line);
+      }
+
+      .faq-question {
+        color: var(--crimson);
+        font-size: clamp(1.05rem, 2vw, 1.25rem);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+      }
+
+      .faq-answer {
+        margin-top: 0.45rem;
+        font-size: clamp(0.98rem, 1.8vw, 1.06rem);
+        font-weight: 400;
+        line-height: 1.65;
+      }
+
+      .faq-answer + .faq-answer {
+        margin-top: 0.6rem;
+      }
+
+      .faq-answer strong {
+        font-weight: 800;
+      }
+
+      .faq-answer a {
+        color: var(--crimson);
+        font-weight: 800;
+        text-underline-offset: 0.18em;
+      }
+
+      .faq-answer ul {
+        padding-left: 1.2rem;
+        margin: 0.45rem 0 0;
+        line-height: 1.6;
+      }
+
+      /* ---------- Contact ---------- */
+
+      .divider {
+        margin: clamp(2rem, 5vw, 2.75rem) 0;
+        border: none;
+        border-top: 4px solid var(--ink);
+      }
+
+      .contact-title {
+        color: var(--crimson);
+        font-family: "Archivo Black", Impact, sans-serif;
+        font-size: clamp(1.4rem, 3.5vw, 2rem);
+        letter-spacing: -0.05em;
+        line-height: 1.05;
+        text-transform: uppercase;
+      }
+
+      .contact-subtitle {
+        margin-top: 0.5rem;
+        margin-bottom: 1.5rem;
+        font-size: clamp(0.98rem, 1.8vw, 1.06rem);
+        line-height: 1.6;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 1rem;
+      }
+
+      .form-group {
+        margin-bottom: 1.1rem;
+      }
+
+      .form-group.is-wide {
+        grid-column: 1 / -1;
+      }
+
+      .form-label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-size: 0.85rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .form-optional {
+        font-weight: 700;
+        letter-spacing: 0;
+        opacity: 0.7;
+        text-transform: none;
+      }
+
+      .form-input,
+      .form-textarea {
+        width: 100%;
+        min-height: 3.25rem;
+        padding: 0.65rem 0.8rem;
+        border: 3px solid var(--ink);
+        border-radius: 8px;
+        color: var(--crimson);
+        background: rgba(255, 255, 255, 0.18);
+        font: inherit;
+        font-size: 1.05rem; /* 16px or more, so phones don't zoom in */
+        font-weight: 700;
+        outline: none;
+        transition: background 0.2s;
+      }
+
+      .form-input::placeholder,
+      .form-textarea::placeholder {
+        color: var(--crimson);
+        opacity: 0.5;
+      }
+
+      .form-input:focus,
+      .form-textarea:focus {
+        background: rgba(255, 255, 255, 0.35);
+      }
+
+      .form-input:focus-visible,
+      .form-textarea:focus-visible {
+        outline: 4px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      .form-input[aria-invalid="true"],
+      .form-textarea[aria-invalid="true"] {
+        border-color: var(--crimson);
+      }
+
+      .form-textarea {
+        min-height: 9rem;
+        resize: vertical;
+        line-height: 1.5;
+      }
+
+      .field-error {
+        display: inline-block;
+        margin-top: 0.45rem;
+        padding: 0.25rem 0.65rem;
+        border-radius: 6px;
+        color: var(--cream);
+        background: var(--crimson);
+        font-size: 0.9rem;
+        font-weight: 800;
+      }
+
+      .field-error[hidden] {
+        display: none;
+      }
+
+      /* Hidden from people; spam bots fill it in. */
+      .trap {
+        position: absolute;
+        left: -9999px;
+      }
+
+      .form-button {
+        min-height: 3.25rem;
+        margin-top: 0.25rem;
+        padding: 0.6rem 1.6rem;
+        border: 3px solid var(--crimson);
+        border-radius: 8px;
+        color: var(--cream);
+        background: var(--crimson);
+        font: inherit;
+        font-size: 1.1rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition:
+          transform 140ms ease,
+          background 140ms ease;
+      }
+
+      .form-button:hover {
+        border-color: var(--crimson-dark);
+        background: var(--crimson-dark);
+        transform: translateY(-2px);
+      }
+
+      .form-button:disabled {
+        cursor: progress;
+        opacity: 0.6;
+        transform: none;
+      }
+
+      .form-error {
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        border: 3px solid var(--crimson);
+        border-radius: 8px;
+        font-weight: 700;
+        line-height: 1.5;
+      }
+
+      .form-success {
+        padding: 1.25rem;
+        border: 4px solid var(--ink);
+        border-radius: 10px;
+        background: var(--fill-strong);
+      }
+
+      .form-success strong {
+        display: block;
+        color: var(--crimson);
+        font-family: "Archivo Black", Impact, sans-serif;
+        font-size: 1.4rem;
+        letter-spacing: -0.04em;
+        text-transform: uppercase;
+      }
+
+      .form-success p {
+        margin-top: 0.4rem;
+        line-height: 1.55;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.5rem;
+        margin-top: 2rem;
+      }
+
+      .nav-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        color: var(--crimson);
+        font-size: 1.05rem;
+        font-weight: 800;
+        text-underline-offset: 0.18em;
+      }
+
+      @media (max-width: 600px) {
+        .faq-container {
+          border-width: 3px;
+        }
+
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .form-button {
+          width: 100%;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <a href="/" class="logo" aria-label="Show me the Restaurant Menu! Home">
+          <span>Show me the</span>
+          <span>Restaurant menu!</span>
+        </a>
+      </header>
+
+      <main class="faq-container">
+        <h1 class="faq-title">Frequently Asked Questions</h1>
+        <p class="faq-subtitle">Everything you need to know about Show me the Restaurant Menu.</p>
+
+        <section class="faq-group" id="using" aria-labelledby="using-title">
+          <h2 class="faq-group-title" id="using-title">Using it</h2>
+
+          <div class="faq-item">
+            <h3 class="faq-question">How does Show me the Restaurant Menu work?</h3>
+            <p class="faq-answer">
+              Type a restaurant and its city. We find the restaurant's official website, read its
+              menu there, whether it's a web page, a PDF or a photo, and lay it out so it's easy
+              to read on any screen. Dishes the menu labels as vegan, gluten-free and so on are
+              marked, so they're easy to spot.
+            </p>
+            <p class="faq-answer">If we can't show the menu here:</p>
+            <ul class="faq-answer">
+              <li>
+                <strong>The menu is on Toast or Square.</strong> Some restaurants only put their
+                menu on their online ordering site. We give you a button that opens it there.
+              </li>
+              <li>
+                <strong>We can't find a menu we can read.</strong> We link to the restaurant's
+                website so you can look yourself, and suggest a few things to try, like checking
+                the spelling or adding the neighborhood.
+              </li>
+            </ul>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Why does a search sometimes take a while?</h3>
+            <p class="faq-answer">
+              The first time anyone looks up a restaurant, we have to find its website and read
+              the whole menu, which can take up to a minute. Menus in PDFs or photos take the
+              longest. After that, the menu is saved, so it loads right away for everyone.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">The restaurant has several locations. Which menu do I see?</h3>
+            <p class="faq-answer">
+              If each location has its own menu page, we ask you to pick one. You can also add
+              the neighborhood to the restaurant's name, like “Joe's Pizza Greenwich Village”.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Can I share a menu?</h3>
+            <p class="faq-answer">
+              Yes. Copy the address from your browser after a search. Whoever opens it sees the
+              same menu.
+            </p>
+          </div>
+        </section>
+
+        <section class="faq-group" id="menus" aria-labelledby="menus-title">
+          <h2 class="faq-group-title" id="menus-title">Menus</h2>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Where do the menus come from?</h3>
+            <p class="faq-answer">
+              Only from each restaurant's own website, never from delivery apps or review sites.
+              The “Original menu” link on every result goes to the page we read.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">How up to date are the menus?</h3>
+            <p class="faq-answer">
+              Saved menus are refreshed automatically, every 3 to 7 days. The more often a
+              restaurant is looked up, the more often its menu is refreshed. You never need to
+              search again to get the latest version.
+            </p>
+            <p class="faq-answer">
+              Restaurants change dishes and prices without notice, so check with the restaurant
+              before you order if a price matters.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Why couldn't you find a menu?</h3>
+            <p class="faq-answer">A few common reasons:</p>
+            <ul class="faq-answer">
+              <li>The menu only lives on an ordering site like Toast or Square. We link to it.</li>
+              <li>The website doesn't have a menu, or hides it behind a login or app.</li>
+              <li>The name or city matched a different restaurant. Check the spelling.</li>
+            </ul>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Does Show me the Restaurant Menu use AI?</h3>
+            <p class="faq-answer">
+              Yes, for a few specific jobs. The rest is ordinary code that follows fixed rules.
+            </p>
+            <p class="faq-answer"><strong>What the AI does:</strong></p>
+            <ul class="faq-answer">
+              <li>
+                Searches the web for the restaurant's official website, leaving out directories,
+                review sites, delivery apps, social media and maps.
+              </li>
+              <li>
+                Picks the menu page, but only when our own checks of the website don't find one.
+              </li>
+              <li>
+                Reads the menu, whether it's text, a PDF or a photo, and sorts it into sections,
+                dishes, prices and descriptions. It's told to copy them exactly as the restaurant
+                wrote them and to leave out drinks, opening hours and anything that isn't food.
+              </li>
+              <li>Notes dietary labels on the menu and makes the “likely” guesses (see below).</li>
+              <li>
+                In meal search, helps find dishes that mean the same thing as what you typed, even
+                when the words differ.
+              </li>
+            </ul>
+            <p class="faq-answer"><strong>What ordinary code does, with no AI:</strong></p>
+            <ul class="faq-answer">
+              <li>
+                Opens the website and looks for the menu: links called Menu, Dinner or Food,
+                common addresses like /menu, PDFs, menu photos, menu services built into the page,
+                and Toast or Square links. Dinner and food menus come before drinks menus.
+              </li>
+              <li>
+                Checks that what the AI returned is really a menu, not opening hours, website code
+                or a cookie notice.
+              </li>
+              <li>Saves menus and decides when to refresh them, based on how often they're searched.</li>
+              <li>
+                In meal search, reads your price limit, diet and city, keeps only dishes whose
+                name or description actually contains what you asked for, leaves out add-ons like
+                “Add bacon”, and puts the most-searched restaurants first.
+              </li>
+            </ul>
+            <p class="faq-answer">
+              The AI can make mistakes, so the “Original menu” link on every result goes to the
+              restaurant's own page to double-check.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Are you connected with the restaurants?</h3>
+            <p class="faq-answer">
+              No. We're independent and don't take orders or reservations. Links to Toast, Square
+              or a restaurant's website take you to them directly.
+            </p>
+          </div>
+        </section>
+
+        <section class="faq-group" id="meals" aria-labelledby="meals-title">
+          <h2 class="faq-group-title" id="meals-title">Meal search</h2>
+
+          <div class="faq-item">
+            <h3 class="faq-question">How does “Search for a meal” work?</h3>
+            <p class="faq-answer">
+              It searches the dishes on every menu that has been looked up in your city. Type
+              what you're craving and add a price or a diet if you like, for example
+              <strong>“tacos under $15”</strong> or <strong>“vegan ramen”</strong>. Restaurants
+              people look up most are shown first.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Why are there only a few restaurants?</h3>
+            <p class="faq-answer">
+              Meal search only covers restaurants someone has looked up. Every restaurant menu
+              you search for gets added, so results get better the more the site is used. Menus
+              that haven't been checked in over 30 days are left out until they're refreshed.
+            </p>
+          </div>
+        </section>
+
+        <section class="faq-group" id="diets" aria-labelledby="diets-title">
+          <h2 class="faq-group-title" id="diets-title">Dietary labels</h2>
+
+          <div class="faq-item">
+            <h3 class="faq-question">What do the dietary labels mean?</h3>
+            <p class="faq-answer">
+              There are five labels: gluten-free, vegan, vegetarian, dairy-free and nut-free. Each
+              dish gets them in one of two ways.
+            </p>
+            <ul class="faq-answer">
+              <li>
+                <strong>Solid label, like “Vegan”: the menu says so.</strong> The AI reads the
+                labels the restaurant marks, including symbols and short forms explained on the
+                menu, such as GF, V, VG or DF. As a backup, ordinary code also looks for words like
+                “gluten-free”, “GF”, “vegan”, “veggie” or “dairy-free” in the dish's name,
+                description or section heading.
+              </li>
+              <li>
+                <strong>Dashed label, like “Likely vegetarian”: our guess.</strong> The menu
+                doesn't say so, but the listed ingredients suggest it. The AI is told to be
+                cautious and leave it out when it isn't sure, for example when a sauce or batter
+                could contain gluten or dairy. A dish never gets the same label both ways.
+              </li>
+            </ul>
+            <p class="faq-answer">
+              A vegan label also counts as vegetarian and dairy-free. In meal search, a search for
+              meat or seafood leaves out dishes labeled vegan or vegetarian, and a search for eggs,
+              cheese or honey leaves out dishes labeled vegan.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Can I rely on them for allergies?</h3>
+            <p class="faq-answer">
+              No. Diet filters in meal search only use labels the menu itself shows, never
+              “likely” guesses. Even labeled dishes can be wrong: kitchens change recipes and
+              share equipment. If you have an allergy,
+              always ask the restaurant before you order.
+            </p>
+          </div>
+        </section>
+
+        <section class="faq-group" id="privacy" aria-labelledby="privacy-title">
+          <h2 class="faq-group-title" id="privacy-title">Privacy</h2>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Do you collect personal information?</h3>
+            <p class="faq-answer">
+              There's no account and we don't ask who you are. We count how often each
+              restaurant is searched, to decide how often to refresh its menu and how to rank
+              meal search. Those counts don't record who searched.
+            </p>
+            <p class="faq-answer">
+              Your recent searches and last city are saved only in your own browser, so they're
+              there next time. Clearing your browser data removes them.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <h3 class="faq-question">Who else sees my searches?</h3>
+            <p class="faq-answer">
+              The restaurant names, cities and meal searches you type are sent to the AI service
+              that finds and reads menus and matches dishes. City suggestions come from Open-Meteo's free place search,
+              which receives what you type in the city box. We use privacy-friendly site
+              analytics to see general usage, without cookies.
+            </p>
+          </div>
+        </section>
+
+        <!-- Contact form, hidden for now. Remove this comment to bring it back.
+        <hr class="divider" />
+
+        <section id="contact" aria-labelledby="contact-title">
+          <h2 class="contact-title" id="contact-title">Contact us</h2>
+          <p class="contact-subtitle">
+            A wrong menu, a question that isn't answered above, or an idea? Send us a message and
+            we'll get back to you.
+          </p>
+
+          <div class="form-success" id="formSuccess" role="status" tabindex="-1" hidden>
+            <strong>Message received!</strong>
+            <p>Thanks for writing. We'll reply to the email address you gave.</p>
+          </div>
+
+          <form id="contactForm" novalidate>
+            <p class="form-error" id="formError" role="alert" hidden>
+              Your message didn't send. Check your connection and try again.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="name">Name</label>
+                <input
+                  class="form-input"
+                  type="text"
+                  id="name"
+                  name="name"
+                  autocomplete="name"
+                  placeholder="Your name"
+                  required
+                  aria-describedby="nameError"
+                />
+                <span class="field-error" id="nameError" hidden>Add your name.</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="email">Email</label>
+                <input
+                  class="form-input"
+                  type="email"
+                  id="email"
+                  name="email"
+                  autocomplete="email"
+                  inputmode="email"
+                  placeholder="you@example.com"
+                  required
+                  aria-describedby="emailError"
+                />
+                <span class="field-error" id="emailError" hidden>
+                  Add an email address so we can reply.
+                </span>
+              </div>
+
+              <div class="form-group is-wide">
+                <label class="form-label" for="restaurant">
+                  Restaurant <span class="form-optional">(if it's about a menu)</span>
+                </label>
+                <input
+                  class="form-input"
+                  type="text"
+                  id="restaurant"
+                  name="restaurant"
+                  autocomplete="off"
+                  placeholder="Restaurant and city"
+                />
+              </div>
+
+              <div class="form-group is-wide">
+                <label class="form-label" for="message">Message</label>
+                <textarea
+                  class="form-textarea"
+                  id="message"
+                  name="message"
+                  placeholder="How can we help?"
+                  required
+                  aria-describedby="messageError"
+                ></textarea>
+                <span class="field-error" id="messageError" hidden>Write a short message.</span>
+              </div>
+            </div>
+
+            <label class="trap" aria-hidden="true">
+              Leave this empty
+              <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" />
+            </label>
+
+            <button type="submit" class="form-button" id="submitBtn">Send message</button>
+          </form>
+        </section>
+
+        -->
+
+        <nav class="nav-links" aria-label="Back">
+          <a href="/" class="nav-link">← Back to Show me the Restaurant Menu</a>
+        </nav>
+      </main>
+    </div>
+
+    <!-- Vercel Web Analytics, the same as the app's <Analytics /> -->
+    <script defer src="/_vercel/insights/script.js"></script>
+
+    <script>
+      (function () {
+        // Formspree form that receives the messages.
+        var FORM_ENDPOINT = "https://formspree.io/f/xlgqpnzy";
+
+        var form = document.getElementById("contactForm");
+        if (!form) return; // The contact form is commented out.
+        var button = document.getElementById("submitBtn");
+        var errorBox = document.getElementById("formError");
+        var success = document.getElementById("formSuccess");
+        var fields = {
+          name: document.getElementById("name"),
+          email: document.getElementById("email"),
+          restaurant: document.getElementById("restaurant"),
+          message: document.getElementById("message"),
+        };
+
+        // "Something wrong with this menu?" links pass the restaurant along.
+        var params = new URLSearchParams(window.location.search);
+        var fromMenu = [params.get("restaurant"), params.get("location")]
+          .filter(Boolean)
+          .join(", ");
+        if (fromMenu) fields.restaurant.value = fromMenu;
+
+        function showError(field, show) {
+          var error = document.getElementById(field.id + "Error");
+          field.setAttribute("aria-invalid", show ? "true" : "false");
+          if (error) error.hidden = !show;
+        }
+
+        function isValid(field) {
+          var value = field.value.trim();
+          if (field === fields.email) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+          return value.length > 0;
+        }
+
+        // Clear a field's error as soon as it's fixed.
+        [fields.name, fields.email, fields.message].forEach(function (field) {
+          field.addEventListener("input", function () {
+            if (field.getAttribute("aria-invalid") === "true" && isValid(field)) {
+              showError(field, false);
+            }
+          });
+        });
+
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
+
+          var invalid = [fields.name, fields.email, fields.message].filter(function (field) {
+            var bad = !isValid(field);
+            showError(field, bad);
+            return bad;
+          });
+          if (invalid.length) {
+            invalid[0].focus();
+            return;
+          }
+
+          button.disabled = true;
+          button.textContent = "Sending…";
+          errorBox.hidden = true;
+
+          try {
+            var response = await fetch(FORM_ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({
+                name: fields.name.value.trim(),
+                email: fields.email.value.trim(),
+                restaurant: fields.restaurant.value.trim(),
+                message: fields.message.value.trim(),
+                _subject: "Show me the Restaurant Menu: new message",
+                _gotcha: form.elements._gotcha.value,
+              }),
+            });
+            if (!response.ok) throw new Error("Form service returned " + response.status);
+
+            form.hidden = true;
+            success.hidden = false;
+            success.focus();
+          } catch (error) {
+            errorBox.hidden = false;
+            button.disabled = false;
+            button.textContent = "Send message";
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

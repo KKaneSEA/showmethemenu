@@ -1,15 +1,33 @@
 @import url("https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,700;9..40,800&display=swap");
 
+/* Base page, the search forms (both tabs) and the restaurant menu results.
+   mealSearch.css adds the logo, tabs, meal results and the location popup. */
+
 :root {
   --ink: #5f1914;
+  --crimson: crimson;
+  --crimson-dark: #b8183a;
+  --cream: #fad0bf;
+  --highlight: #f6d28b;
+  --sand: sandybrown;
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-strong: rgba(255, 255, 255, 0.3);
+  --line: rgba(95, 25, 20, 0.22);
+  --page-pad: clamp(1.5rem, 7.2vw, 6.7rem);
   color: var(--ink);
-  background: sandybrown;
+  background: var(--sand);
   font-family: "DM Sans", Arial, sans-serif;
   font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 1rem;
 }
 
 body {
@@ -17,11 +35,11 @@ body {
   min-width: 320px;
 }
 
-.eyes-trail {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  pointer-events: none;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
 button,
@@ -29,268 +47,39 @@ input {
   font: inherit;
 }
 
-.poster {
-  min-height: 100svh;
-  overflow: hidden;
-  padding: clamp(2.9rem, 5.8vw, 5.1rem) clamp(1.5rem, 7.2vw, 6.7rem) 5rem;
-  background: sandybrown;
-}
-
-.hero {
-  max-width: 1320px;
-  margin: 0 auto;
-}
-
-h1,
-p {
-  margin: 0;
-}
-
-h1 {
-  max-width: 1360px;
-  font-family: "Archivo Black", Impact, sans-serif;
-  font-size: clamp(2.6rem, 6.4vw, 5.75rem);
-  font-weight: 900;
-  letter-spacing: -0.1em;
-  line-height: 1;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-h1 span {
-  display: block;
-}
-h1 span:last-child {
-  margin-left: -0.02em;
-}
-
-.cake-title {
-  display: block;
-  width: clamp(15rem, 31vw, 28rem);
-  height: auto;
-  margin: 0 auto;
-}
-
-.cake-hero .search-area {
-  margin-top: clamp(1.5rem, 3vw, 3rem);
-}
-
-.search-area {
-  max-width: 1120px;
-  margin-top: clamp(3.4rem, 7vw, 6.5rem);
-  margin-right: auto;
-  margin-left: auto;
-  padding-bottom: clamp(1.75rem, 3vw, 2.8rem);
-}
-
-.search-area > p {
-  color: crimson;
-  font-size: clamp(1.85rem, 4.8vw, 4rem);
-  font-weight: 700;
-  letter-spacing: -0.09rem;
-  line-height: 1;
-}
-
-form {
-  display: grid;
-  grid-template-columns: minmax(0, 2.25fr) minmax(0, 3fr) auto;
-  gap: clamp(0.7rem, 2vw, 1.7rem);
-  margin-top: clamp(2rem, 3.8vw, 3.4rem);
-  align-items: stretch;
-}
-
-input,
 button {
-  min-width: 0;
-  min-height: clamp(4.4rem, 9vw, 7.15rem);
-  border: 6px solid var(--ink);
-  border-radius: 10px;
-  font-size: clamp(0.5rem, 2.5vw, 3.45rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-}
-
-.field-control,
-.location-picker {
-  position: relative;
-  min-width: 0;
-}
-
-.field-control input,
-.location-picker input {
-  width: 100%;
-  padding: 0.35em 1.25em 0.35em 0.42em;
-}
-
-input {
-  color: crimson;
-  outline: none;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-input::placeholder {
-  color: crimson;
-  opacity: 1;
-}
-
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus {
-  -webkit-text-fill-color: crimson;
-  box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.08) inset;
-  caret-color: crimson;
-}
-
-input:focus-visible {
-  outline: 4px solid var(--ink);
-  outline-offset: 3px;
-}
-
-.clear-field {
-  position: absolute;
-  top: 50%;
-  right: 0.35em;
-  z-index: 1;
-  width: 1.25em;
-  min-width: 0;
-  min-height: 0;
-  height: 1.25em;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  color: crimson;
-  background: rgba(255, 255, 255, 0.45);
-  font-size: clamp(1.4rem, 3.3vw, 2.5rem);
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1;
-  transform: translateY(-50%);
-}
-
-.clear-field:hover {
-  background: rgba(255, 255, 255, 0.8);
-  transform: translateY(-50%);
-}
-
-.location-options {
-  position: absolute;
-  z-index: 2;
-  top: calc(100% + 0.55rem);
-  right: 0;
-  left: 0;
-  max-height: 18rem;
-  padding: 0.4rem;
-  margin: 0;
-  overflow-y: auto;
-  list-style: none;
-  border: 4px solid var(--ink);
-  border-radius: 8px;
-  background: sandybrown;
-  box-shadow: 6px 6px 0 rgba(95, 25, 20, 0.22);
-}
-
-.location-options button {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  padding: 0.55rem 0.7rem;
-  border: 0;
-  border-radius: 3px;
-  color: var(--ink);
+  color: inherit;
   background: transparent;
-  font-size: clamp(0.85rem, 1.6vw, 1rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  text-align: left;
-}
-
-.location-options button:hover,
-.location-options button:focus-visible {
-  color: var(--ink);
-  background: #f6d28b;
-  transform: none;
-  outline: 0;
-}
-.no-location {
-  padding: 0.65rem 0.7rem;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-button {
-  padding: 0 0.45em;
   cursor: pointer;
-  color: var(--ink);
-  background: transparent;
-  transition:
-    transform 140ms ease,
-    background 140ms ease;
 }
 
-form input,
-form > button {
-  border-color: #fad0bf;
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
-form > button {
-  color: crimson;
-}
-
-button:hover {
-  background: rgba(255, 255, 255, 0.42);
-  transform: translateY(-2px);
-}
-button:focus-visible {
+:focus-visible {
   outline: 4px solid var(--ink);
   outline-offset: 3px;
 }
-button:disabled {
-  cursor: wait;
-  opacity: 0.55;
-  transform: none;
-}
 
-form > button:disabled {
-  background: rgba(255, 255, 255, 0.42);
-}
-
-.menu-result {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding-top: 1.5rem;
-  border-top: 5px solid var(--ink);
-}
-
-.menu-result h2 {
-  margin: 0;
-  font-family: "Archivo Black", Impact, sans-serif;
-  font-size: clamp(1.8rem, 4.5vw, 4rem);
-  letter-spacing: -0.06em;
-  color: crimson;
-  text-transform: uppercase;
-}
-
-.result-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(1rem, 3vw, 3rem);
-}
-
-.map-photo-column {
-  min-height: 10rem;
-}
-
-.menu-result a {
+.icon {
   display: inline-block;
-  margin-top: 0.8rem;
-  color: crimson;
-  font-weight: 700;
-  text-underline-offset: 0.18em;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .external-link-icon {
   display: inline-block;
+  flex: none;
   width: 0.85em;
   height: 0.85em;
   margin-left: 0.18em;
@@ -300,83 +89,6 @@ form > button:disabled {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
-}
-
-.menu-result .restaurant-link {
-  margin-left: 1.1rem;
-}
-
-.other-menus {
-  margin-top: 1.75rem;
-  padding-top: 1rem;
-  border-top: 3px solid var(--ink);
-}
-
-.other-menus p {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.other-menus a {
-  margin-right: 1rem;
-}
-
-.menu-result p {
-  margin: 1.4rem 0 0;
-  font-size: clamp(1rem, 1.7vw, 1.35rem);
-  line-height: 1.5;
-}
-
-.menu-sections {
-  margin-top: 1.8rem;
-}
-
-.menu-section {
-  margin-top: 2.1rem;
-}
-.menu-section:first-child {
-  margin-top: 0;
-}
-
-.menu-section h3 {
-  margin: 0 0 0.7rem;
-  font-size: clamp(1.2rem, 2vw, 1.65rem);
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  text-transform: uppercase;
-}
-
-.menu-section ul {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.menu-section li {
-  margin-top: 1rem;
-}
-
-.menu-item-heading {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: clamp(1rem, 1.8vw, 1.35rem);
-  line-height: 1.2;
-}
-
-.menu-item-heading span {
-  flex: 0 0 auto;
-  text-align: right;
-}
-.menu-section li p {
-  margin: 0.25rem 0 0;
-  font-size: clamp(0.9rem, 1.45vw, 1.08rem);
-  line-height: 1.4;
-}
-
-.search-error {
-  font-weight: 700;
 }
 
 .sr-only {
@@ -391,70 +103,858 @@ form > button:disabled {
   border: 0;
 }
 
-@media (max-width: 700px) {
-  .poster {
-    padding: 2.25rem 1.25rem 4rem;
+.eyes-trail {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+/* "clip" rather than "hidden", so the menu's section list can stay stuck to
+   the top of the screen while scrolling. */
+.poster {
+  min-height: 100svh;
+  overflow-x: clip;
+  padding: clamp(2.9rem, 5.8vw, 5.1rem) var(--page-pad) 5rem;
+  background: var(--sand);
+}
+
+.hero {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+/* ---------- Search area ---------- */
+
+.search-area {
+  max-width: 1120px;
+  margin: clamp(1.5rem, 3vw, 3rem) auto 0;
+  padding-bottom: clamp(1.75rem, 3vw, 2.8rem);
+}
+
+.search-prompt {
+  color: var(--crimson);
+  font-size: clamp(1.85rem, 4.8vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.09rem;
+  line-height: 1;
+}
+
+.search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(0, 3fr) auto;
+  gap: clamp(0.7rem, 2vw, 1.7rem);
+  margin-top: clamp(1.5rem, 3.4vw, 3rem);
+  align-items: stretch;
+}
+
+.field-control,
+.location-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.search-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: clamp(4.4rem, 9vw, 7.15rem);
+  /* Room on the right for the × button, so text never runs under it. */
+  padding: 0.35em calc(clamp(1.5rem, 3.3vw, 2.5rem) * 1.6 + 0.6rem) 0.35em 0.42em;
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  color: var(--crimson);
+  background: var(--fill);
+  font-size: clamp(1.1rem, 2.5vw, 3.45rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-overflow: ellipsis;
+  outline: none;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+/* Lighter than typed text, so an empty box never looks filled in. */
+.search-form input::placeholder {
+  color: var(--crimson);
+  opacity: 0.5;
+}
+
+.search-form input:focus {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.search-form input:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.search-form input[aria-invalid="true"] {
+  border-color: var(--crimson);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.search-form input:-webkit-autofill,
+.search-form input:-webkit-autofill:hover,
+.search-form input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--crimson);
+  box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.08) inset;
+  caret-color: var(--crimson);
+}
+
+.go-button {
+  min-height: clamp(4.4rem, 9vw, 7.15rem);
+  padding: 0 0.6em;
+  border: 4px solid var(--crimson);
+  border-radius: 10px;
+  color: var(--cream);
+  background: var(--crimson);
+  font-size: clamp(1.1rem, 2.5vw, 3.45rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
+}
+
+.go-button:hover {
+  border-color: var(--crimson-dark);
+  background: var(--crimson-dark);
+  transform: translateY(-2px);
+}
+
+.go-button:active {
+  transform: translateY(0);
+}
+
+.clear-field {
+  position: absolute;
+  top: 50%;
+  right: 0.35em;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+  color: var(--crimson);
+  background: rgba(255, 255, 255, 0.45);
+  font-size: clamp(1.5rem, 3.3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.clear-field:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.form-hint {
+  display: inline-block;
+  margin-top: 0.9rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  color: var(--cream);
+  background: var(--crimson);
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  font-weight: 800;
+}
+
+.search-help {
+  max-width: 44rem;
+  margin-top: 1.1rem;
+  font-size: clamp(0.95rem, 1.5vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+/* ---------- City suggestions ---------- */
+
+.location-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  left: 0;
+  max-height: min(20rem, 50vh);
+  padding: 0.4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: var(--sand);
+  box-shadow: 6px 6px 0 rgba(95, 25, 20, 0.22);
+}
+
+.location-options ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.location-options li {
+  padding: 0.7rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: clamp(0.95rem, 1.6vw, 1.05rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.location-options li[aria-selected="true"] {
+  background: var(--highlight);
+}
+
+.location-options-label {
+  padding: 0.45rem 0.75rem 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+
+.no-location {
+  padding: 0.65rem 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* ---------- Chips and buttons ---------- */
+
+.suggestion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+
+.suggestion-row ul {
+  display: contents;
+  list-style: none;
+}
+
+.suggestion-label {
+  margin-right: 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 0.45em;
+  align-items: baseline;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.95rem;
+  border: 3px solid var(--crimson);
+  border-radius: 999px;
+  color: var(--crimson);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: left;
+  transition: background 140ms ease;
+}
+
+.chip:hover {
+  background: var(--fill-strong);
+}
+
+.chip[aria-pressed="true"] {
+  color: var(--cream);
+  background: var(--crimson);
+}
+
+.chip-sub {
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.55rem 1.2rem;
+  border: 3px solid var(--crimson);
+  border-radius: 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
+}
+
+.primary-button {
+  color: var(--cream);
+  background: var(--crimson);
+}
+
+.primary-button:hover {
+  border-color: var(--crimson-dark);
+  background: var(--crimson-dark);
+  transform: translateY(-2px);
+}
+
+.secondary-button {
+  color: var(--crimson);
+}
+
+.secondary-button:hover {
+  background: var(--fill-strong);
+  transform: translateY(-2px);
+}
+
+.text-button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.25rem;
+  color: var(--crimson);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1.1rem;
+}
+
+/* ---------- Results (both tabs) ---------- */
+
+.menu-result {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-top: 1.5rem;
+  border-top: 5px solid var(--ink);
+  scroll-margin-top: 1rem;
+}
+
+.menu-result h2 {
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.8rem, 4.5vw, 4rem);
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: var(--crimson);
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.result-subtitle {
+  margin-top: 0.55rem;
+  font-size: clamp(0.85rem, 1.3vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.result-note {
+  margin-top: 1rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--crimson);
+  border-radius: 999px;
+  color: var(--crimson);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+
+.action-link:hover {
+  background: var(--fill-strong);
+}
+
+.action-link.is-primary {
+  color: var(--cream);
+  background: var(--crimson);
+}
+
+.action-link.is-primary:hover {
+  border-color: var(--crimson-dark);
+  background: var(--crimson-dark);
+}
+
+.other-menus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  margin-top: 1rem;
+  font-weight: 800;
+}
+
+.other-menus a {
+  color: var(--crimson);
+  text-underline-offset: 0.18em;
+}
+
+/* Progress while a menu is found and read. */
+.search-progress {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+.search-progress-step {
+  min-height: 2.2em;
+  color: var(--crimson);
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.3rem, 3vw, 2.2rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.progress-track {
+  height: 0.9rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--crimson);
+  transition: width 0.5s linear;
+}
+
+.search-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.error-card {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 4px solid var(--crimson);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.error-title {
+  color: var(--crimson);
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.error-message {
+  margin-top: 0.6rem;
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* ---------- Restaurant menu ---------- */
+
+.menu-layout {
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 3.5vw, 3.5rem);
+  align-items: start;
+  margin-top: 1.75rem;
+}
+
+/* With one section there's no list, so the menu takes the full width. */
+.menu-layout > .menu-body:only-child {
+  grid-column: 1 / -1;
+}
+
+.section-nav {
+  position: sticky;
+  top: 1rem;
+}
+
+.section-nav-title {
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.section-nav-list {
+  position: relative;
+  max-height: calc(100vh - 4rem);
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.section-nav a {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid transparent;
+  border-radius: 0 6px 6px 0;
+  color: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.section-nav a:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.section-nav a[aria-current="true"] {
+  border-left-color: var(--crimson);
+  color: var(--crimson);
+  background: var(--fill-strong);
+}
+
+.section-nav-count {
+  font-size: 0.85em;
+  opacity: 0.6;
+}
+
+.menu-section {
+  margin-top: 2.4rem;
+  scroll-margin-top: 1.25rem;
+}
+
+.menu-section:first-child {
+  margin-top: 0;
+}
+
+.menu-section h3 {
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 3px solid var(--ink);
+  font-size: clamp(1.2rem, 2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+}
+
+.menu-section h3:focus {
+  outline: none;
+}
+
+.menu-section ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.menu-section li {
+  padding: 0.9rem 0;
+}
+
+.menu-section li + li {
+  border-top: 2px dashed var(--line);
+}
+
+.menu-item-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+  line-height: 1.2;
+}
+
+.menu-item-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Long prices ("$2.95; Choose Carne Asada… +2.00") wrap instead of running
+   off the screen. */
+.menu-item-heading span {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  color: var(--crimson);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.menu-section li p {
+  max-width: 46rem;
+  margin-top: 0.35rem;
+  font-size: clamp(0.95rem, 1.45vw, 1.08rem);
+  line-height: 1.45;
+}
+
+.menu-body > .result-note {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 3px solid var(--ink);
+}
+
+/* When no menu could be read. */
+.no-menu-lead {
+  max-width: 44rem;
+  margin-top: 1.1rem;
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tips-box {
+  max-width: 44rem;
+  margin-top: 1.75rem;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 4px dashed var(--ink);
+  border-radius: 10px;
+}
+
+.tips-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tips-box ul {
+  padding-left: 1.2rem;
+  margin: 0.6rem 0 1rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* ---------- Footer ---------- */
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1120px;
+  margin: clamp(3rem, 6vw, 5rem) auto 0;
+  padding-top: 1.25rem;
+  border-top: 3px solid var(--ink);
+  font-weight: 700;
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--crimson);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-underline-offset: 0.18em;
+}
+
+.site-footer p {
+  font-size: 0.92rem;
+  opacity: 0.8;
+}
+
+.result-note a {
+  color: var(--crimson);
+  font-weight: 800;
+  text-underline-offset: 0.18em;
+}
+
+/* ---------- Back to top ---------- */
+
+.back-to-top {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border: 3px solid var(--cream);
+  border-radius: 50%;
+  color: var(--cream);
+  background: var(--crimson);
+  box-shadow: 4px 4px 0 rgba(95, 25, 20, 0.25);
+  font-size: 1.45rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(1rem);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.back-to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.back-to-top:hover {
+  background: var(--crimson-dark);
+}
+
+/* ---------- Tablets and phones ---------- */
+
+@media (max-width: 900px) {
+  /* The section list becomes a strip of chips stuck to the top. */
+  .menu-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
   }
-  h1 {
-    font-size: clamp(2.2rem, 10.5vw, 3.5rem);
+
+  .section-nav {
+    top: 0;
+    z-index: 10;
+    margin: 0 calc(-1 * var(--page-pad));
+    padding: 0.6rem var(--page-pad);
+    border-bottom: 3px solid var(--ink);
+    background: var(--sand);
   }
-  form {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-  }
-  form button {
-    grid-column: 1 / -1;
-    justify-self: end;
-    min-height: 3.25rem;
-    padding: 0 0.8em;
-  }
-  .result-columns {
-    grid-template-columns: 1fr;
-  }
-  .map-photo-column {
+
+  .section-nav-title {
     display: none;
+  }
+
+  .section-nav-list {
+    display: flex;
+    gap: 0.45rem;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .section-nav-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .section-nav a,
+  .section-nav a[aria-current="true"] {
+    align-items: baseline;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.85rem;
+    border: 3px solid var(--crimson);
+    border-radius: 999px;
+    color: var(--crimson);
+    white-space: nowrap;
+  }
+
+  .section-nav a[aria-current="true"] {
+    color: var(--cream);
+    background: var(--crimson);
+  }
+
+  .menu-section {
+    scroll-margin-top: 4.6rem;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  :root {
+    --page-pad: 1.25rem;
+  }
+
+  .poster {
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+  }
+
+  .search-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  .search-form input,
+  .go-button {
+    min-height: 3.6rem;
+    border-width: 3px;
+    font-size: 1.25rem;
+  }
+
+  .search-form input {
+    padding: 0.35em 3.6rem 0.35em 0.6em;
+  }
+
+  .go-button {
+    margin-top: 0.2rem;
+  }
+
+  .clear-field {
+    right: 0.4rem;
+    width: 2.6rem;
+    height: 2.6rem;
+    font-size: 1.6rem;
+  }
+
+  .search-prompt {
+    font-size: clamp(1.55rem, 7vw, 2.2rem);
+  }
+
   .search-area {
-    margin-top: 2.5rem;
+    margin-top: 1.5rem;
     padding-bottom: 1.5rem;
   }
 
-  .search-area > p {
-    font-size: clamp(1.45rem, 7vw, 2rem);
+  .menu-section li p {
+    font-size: 1rem;
   }
 
-  form {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-    margin-top: 1.5rem;
+  .result-actions .action-link {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 
-  form input,
-  form > button {
-    min-height: 3rem;
-    border-width: 3px;
-    font-size: clamp(1rem, 4.2vw, 1.2rem);
-  }
-
-  form button {
-    grid-column: 1 / -1;
-    min-height: 2.85rem;
-  }
-
-  .menu-result .restaurant-link {
-    display: block;
-    margin-left: 0;
+  .menu-item-heading {
+    gap: 0.75rem;
   }
 }
 
-@media (max-width: 400px) {
-  form {
-    grid-template-columns: 1fr;
-  }
-  form button {
-    grid-column: 1 / -1;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

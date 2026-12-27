@@ -1,14 +1,11 @@
-/* Text logo, search tabs and the "Search for a meal" panel.
-   Loaded after styles.css, so these rules build on its colors and type. */
+/* Text logo, search tabs, the "Search for a meal" results and the location
+   popup. Loaded after styles.css, so these rules build on its colors. */
 
 /* ---------- Text logo ---------- */
 
-/* Same style as the result headings (.menu-result h2, e.g. "SPICY MEAT"),
-   just larger. */
-.hero h1.text-logo {
-  max-width: none;
+.text-logo {
   margin: 0 auto;
-  color: crimson;
+  color: var(--crimson);
   font-family: "Archivo Black", Impact, sans-serif;
   font-size: clamp(2.2rem, 7vw, 6.5rem);
   font-weight: 700;
@@ -22,14 +19,8 @@
   display: block;
 }
 
-.hero h1.text-logo span:last-child {
-  margin-left: 0;
-}
-
 /* ---------- Tabs ---------- */
 
-/* Dark ink outline like the meal cards; crimson text, with the selected tab
-   on a pale-pink fill. */
 .mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -39,188 +30,74 @@
   padding: 0.4rem;
   border: 4px solid var(--ink);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--fill);
 }
 
-.mode-tabs .mode-tab {
-  min-height: 0;
+.mode-tab {
+  min-height: 3rem;
   padding: 0.6em 0.8em;
-  border: 0;
   border-radius: 6px;
-  color: crimson;
-  background: transparent;
+  color: var(--crimson);
   font-size: clamp(0.95rem, 2vw, 1.6rem);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.15;
   text-align: center;
+  transition: background 140ms ease;
 }
 
-.mode-tabs .mode-tab:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: none;
+.mode-tab:hover {
+  background: var(--fill-strong);
 }
 
-.mode-tabs .mode-tab[aria-selected="true"] {
-  color: crimson;
-  background: #fad0bf;
+.mode-tab[aria-selected="true"] {
+  background: var(--cream);
 }
 
-.mode-tabs .mode-tab:focus-visible {
+.mode-tab:focus-visible {
   outline: 4px solid var(--ink);
   outline-offset: 2px;
 }
 
-/* The meal box's placeholder is an example, so fade it to set it apart
-   from typed text. */
-#meal-query::placeholder {
-  color: crimson;
-  opacity: 0.4;
-}
-
-/* Panels sit outside the hero, so bring the search area up under the tabs. */
-.search-panel .search-area {
-  margin-top: clamp(1.5rem, 3vw, 3rem);
-}
-
-/* ---------- Search forms (both tabs) ---------- */
-
-/* Fields match the meal cards: dark ink outline, light fill. */
-.search-panel form input {
-  border: 4px solid var(--ink);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* Go! is a crimson button, like the rank badges and filter chips. */
-.search-panel form > button {
-  border: 4px solid crimson;
-  border-radius: 10px;
-  color: #fad0bf;
-  background: crimson;
-}
-
-.search-panel form > button:hover {
-  background: #b8183a;
-  border-color: #b8183a;
-}
-
-.search-panel form > button:disabled {
-  color: #fad0bf;
-  background: crimson;
-  opacity: 0.45;
-}
-
-.search-panel .location-options {
-  border-radius: 10px;
+.tab-label-short {
+  display: none;
 }
 
 /* ---------- Meal results ---------- */
-
-.meal-result .meal-loading {
-  margin: 0;
-  color: crimson;
-  font-family: "Archivo Black", Impact, sans-serif;
-  font-size: clamp(1.4rem, 3vw, 2.4rem);
-  letter-spacing: -0.04em;
-  animation: meal-loading-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes meal-loading-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .meal-result .meal-loading {
-    animation: none;
-  }
-}
-
-.meal-find-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.9rem 1.5rem;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 1.75rem;
-  padding: clamp(1rem, 2vw, 1.4rem);
-  border: 4px dashed var(--ink);
-  border-radius: 10px;
-}
-
-.meal-result .meal-find-more p {
-  flex: 1 1 20rem;
-  margin: 0;
-  font-weight: 700;
-}
 
 .meal-result .meal-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  margin-top: 0.6rem;
+  margin-top: 0.75rem;
 }
 
 .meal-filters span {
-  padding: 0.2rem 0.7rem;
+  padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  color: #fad0bf;
-  background: crimson;
+  color: var(--cream);
+  background: var(--crimson);
   font-size: 0.95rem;
   font-weight: 800;
 }
 
-.meal-result .meal-count {
-  margin-top: 1rem;
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
 .meal-restaurants {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   gap: clamp(1rem, 2.5vw, 2rem);
   padding: 0;
-  margin: 1.25rem 0 0;
+  margin: 1.5rem 0 0;
   list-style: none;
 }
 
 .meal-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: clamp(1rem, 2vw, 1.5rem);
   border: 4px solid var(--ink);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* Long prices ("$2.95; Choose Carne Asada… +2.00") wrap inside the card
-   instead of running off it. Applies to both tabs' menu items. */
-.menu-result .menu-item-heading strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Restaurant menu tab only: descriptions stay clear of the price column (it
-   sits above their right end), with a little room below the name and price. */
-.menu-result .menu-section li p {
-  margin-top: 0.4rem;
-  padding-right: clamp(4.5rem, 12%, 7rem);
-}
-
-.menu-result .menu-item-heading span {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 55%;
-  overflow-wrap: anywhere;
-}
-
-.meal-card {
-  min-width: 0;
+  background: var(--fill);
 }
 
 .meal-card-heading {
@@ -236,19 +113,28 @@
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 50%;
-  color: #fad0bf;
-  background: crimson;
+  color: var(--cream);
+  background: var(--crimson);
   font-family: "Archivo Black", Impact, sans-serif;
   font-size: 1rem;
 }
 
 .meal-card h3 {
-  margin: 0;
-  color: crimson;
+  color: var(--crimson);
   font-family: "Archivo Black", Impact, sans-serif;
   font-size: clamp(1.15rem, 2vw, 1.6rem);
   letter-spacing: -0.04em;
   line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.meal-card-location {
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
   text-transform: uppercase;
 }
 
@@ -262,16 +148,16 @@
 .meal-items > li + li {
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 2px solid rgba(95, 25, 20, 0.25);
+  border-top: 2px solid var(--line);
 }
 
-.meal-result .meal-items p {
-  margin: 0.25rem 0 0;
-  font-size: clamp(0.9rem, 1.45vw, 1.05rem);
+.meal-items p {
+  margin-top: 0.3rem;
+  font-size: clamp(0.95rem, 1.45vw, 1.05rem);
   line-height: 1.4;
 }
 
-.meal-result .meal-items .meal-item-section {
+.meal-items .meal-item-section {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -290,7 +176,7 @@
   padding: 0.12rem 0.55rem;
   border: 2px solid var(--ink);
   border-radius: 999px;
-  color: #fad0bf;
+  color: var(--cream);
   background: var(--ink);
   font-size: 0.78rem;
   font-weight: 800;
@@ -310,21 +196,73 @@
   margin-top: 1.25rem;
 }
 
-.meal-result .meal-card-actions a {
-  margin-top: 0;
+.meal-card-actions a {
+  color: var(--crimson);
+  font-weight: 800;
+  text-underline-offset: 0.18em;
 }
 
-.meal-result .meal-open-menu {
-  min-height: 0;
-  padding: 0.45em 0.95em;
-  border: 3px solid crimson;
-  border-radius: 8px;
-  color: crimson;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
+.meal-find-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 4px dashed var(--ink);
+  border-radius: 10px;
 }
 
-/* ---------- Location picker (restaurants with several locations) ---------- */
+.meal-find-more p {
+  flex: 1 1 20rem;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* Placeholder cards while meal search runs. */
+.meal-skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+
+.skeleton-card {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.4rem;
+  border: 4px solid var(--line);
+  border-radius: 10px;
+}
+
+.skeleton-card span {
+  height: 1rem;
+  border-radius: 6px;
+  background: rgba(95, 25, 20, 0.13);
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.skeleton-card span:first-child {
+  width: 65%;
+  height: 1.6rem;
+}
+
+.skeleton-card span:nth-child(3) {
+  width: 85%;
+}
+
+.skeleton-card span:last-child {
+  width: 40%;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Location popup (restaurants with several locations) ---------- */
 
 .location-dialog-backdrop {
   position: fixed;
@@ -341,16 +279,17 @@
   width: min(100%, 34rem);
   max-height: calc(100svh - 2.5rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: clamp(1.25rem, 3vw, 2rem);
   border: 4px solid var(--ink);
   border-radius: 10px;
-  background: sandybrown;
+  background: var(--sand);
   box-shadow: 8px 8px 0 rgba(95, 25, 20, 0.22);
 }
 
 .location-dialog h2 {
-  margin: 0 2.5rem 0 0;
-  color: crimson;
+  margin-right: 3rem;
+  color: var(--crimson);
   font-family: "Archivo Black", Impact, sans-serif;
   font-size: clamp(1.4rem, 3.5vw, 2.2rem);
   letter-spacing: -0.05em;
@@ -359,67 +298,102 @@
 }
 
 .location-dialog > p {
-  margin: 0.75rem 0 0;
+  margin-top: 0.75rem;
   font-size: clamp(0.95rem, 1.6vw, 1.1rem);
   font-weight: 700;
   line-height: 1.4;
 }
 
-.location-dialog .location-dialog-close {
+.location-dialog-close {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  width: 2.25rem;
-  min-height: 0;
-  height: 2.25rem;
-  padding: 0;
-  border: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
-  color: crimson;
+  color: var(--crimson);
   background: rgba(255, 255, 255, 0.45);
-  font-size: 1.6rem;
-  letter-spacing: 0;
+  font-size: 1.7rem;
   line-height: 1;
 }
 
-.location-dialog .location-dialog-close:hover {
+.location-dialog-close:hover {
   background: rgba(255, 255, 255, 0.8);
-  transform: none;
 }
 
 .location-choice-list {
   display: grid;
   gap: 0.6rem;
+  max-width: 34rem;
   margin-top: 1.25rem;
 }
 
-.location-choice-list .location-choice {
+.location-choice {
   width: 100%;
-  min-height: 0;
+  min-height: 3.25rem;
   padding: 0.7em 0.9em;
-  border: 3px solid crimson;
+  border: 3px solid var(--crimson);
   border-radius: 8px;
-  color: crimson;
-  font-size: clamp(1rem, 2vw, 1.3rem);
+  color: var(--crimson);
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.2;
   text-align: left;
+  transition: background 140ms ease;
 }
 
-.menu-result .location-choice-list {
-  max-width: 34rem;
+.location-choice:hover {
+  background: var(--fill-strong);
 }
 
-/* ---------- Small screens ---------- */
+/* ---------- Phones ---------- */
 
 @media (max-width: 600px) {
-  .mode-tabs,
-  .search-panel form input,
-  .search-panel form > button {
+  /* "Restaurant menu!" is about 10.6em wide: size it to fit one line. */
+  .text-logo {
+    font-size: min(2.6rem, calc((100vw - 2.5rem) / 11));
+  }
+
+  .mode-tabs {
     border-width: 3px;
   }
 
-  .mode-tabs .mode-tab {
-    padding: 0.55em 0.5em;
+  .mode-tab {
+    padding: 0.55em 0.4em;
+    font-size: 1.02rem;
+  }
+
+  .tab-label-long {
+    display: none;
+  }
+
+  .tab-label-short {
+    display: inline;
+  }
+
+  .meal-card {
+    border-width: 3px;
+  }
+
+  .meal-card-actions .primary-button {
+    flex: 1 1 auto;
+  }
+
+  /* The popup slides up from the bottom, within thumb reach. */
+  .location-dialog-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .location-dialog {
+    width: 100%;
+    max-height: 85svh;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    border-width: 4px 0 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
   }
 }
