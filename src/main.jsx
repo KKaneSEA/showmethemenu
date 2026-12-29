@@ -1,4 +1,5 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Analytics } from "@vercel/analytics/react";
 import "./styles.css";
@@ -100,6 +101,15 @@ function ArrowUpIcon() {
   return (
     <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3.5 3.5" />
     </svg>
   );
 }
@@ -697,15 +707,6 @@ function MenuView({ data, place }) {
 
           <p className="result-note">
             Dishes and prices come from the restaurant's own website and may have changed.
-            {/* Contact form is hidden on the FAQ page for now.
-            <a
-              href={`/faq.html?${new URLSearchParams({
-                restaurant: data.restaurant,
-                location: place ?? "",
-              })}#contact`}
-            >
-              Something wrong with this menu? Tell us
-            </a> */}
           </p>
         </div>
       </div>
@@ -909,6 +910,8 @@ function MealSearch({
   onSearched,
   command,
   queryRef,
+  resultsTarget,
+  onStatusChange,
 }) {
   const [query, setQuery] = useState(command?.q ?? "");
   const [state, setState] = useState({ status: "idle" });
@@ -975,6 +978,9 @@ function MealSearch({
   }, [command]);
 
   useEffect(() => () => requestRef.current?.abort(), []);
+
+  // Lets the app hide the "How it works" block once there are results.
+  useEffect(() => onStatusChange?.(state.status), [state.status, onStatusChange]);
 
   const result = state.data;
   const parsed = result?.parsed;
@@ -1053,6 +1059,7 @@ function MealSearch({
                       search(example);
                     }}
                   >
+                    <SearchIcon />
                     {example}
                   </button>
                 </li>
@@ -1060,146 +1067,250 @@ function MealSearch({
             </ul>
           </div>
         )}
-        {state.status === "idle" && (
-          <p className="search-help">
-            Add a price (“under $15”) or a diet (“vegan”, “gluten-free”) and we'll only show dishes
-            that match.
-          </p>
+      </div>
+
+      {state.status !== "idle" &&
+        resultsTarget &&
+        createPortal(
+          <section
+            ref={resultRef}
+            className="menu-result meal-result"
+            aria-busy={state.status === "loading"}
+            aria-label="Meal results"
+          >
+            {state.status === "loading" && (
+              <>
+                <p className="sr-only" role="status">
+                  Searching menus…
+                </p>
+                <div className="meal-skeleton" aria-hidden="true">
+                  {[0, 1, 2].map((index) => (
+                    <div className="skeleton-card" key={index}>
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {state.status === "error" && (
+              <ErrorCard
+                message={state.error}
+                onRetry={() => search(state.q)}
+                onEdit={() => queryRef.current?.focus()}
+              />
+            )}
+
+            {state.status === "done" && (
+              <>
+                <header className="result-header">
+                  <h2>{parsed.dish || state.q}</h2>
+                  {filters.length > 0 && (
+                    <div className="meal-filters" aria-label="Search understood as">
+                      {filters.map((filter) => (
+                        <span key={filter}>{filter}</span>
+                      ))}
+                    </div>
+                  )}
+                  {count > 0 && (
+                    <p className="result-subtitle" role="status">
+                      {plural(dishCount, "dish", "dishes")} at {plural(count, "restaurant")} · most
+                      searched first
+                    </p>
+                  )}
+                  {count > 0 && result.matchType === "partial" && (
+                    <p className="result-note">
+                      No dish matched every word, so these are the closest matches.
+                    </p>
+                  )}
+                </header>
+
+                {count > 0 && (
+                  <ol className="meal-restaurants">
+                    {result.restaurants.map((place, index) => (
+                      <li className="meal-card" key={place.key}>
+                        <div className="meal-card-heading">
+                          <span className="meal-rank" aria-hidden="true">
+                            {index + 1}
+                          </span>
+                          <div>
+                            <h3>{place.restaurant}</h3>
+                            {place.location && (
+                              <p className="meal-card-location">{shortPlace(place.location)}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <ul className="meal-items">
+                          {place.items.map((item, itemIndex) => (
+                            <li key={`${item.name}-${itemIndex}`}>
+                              <div className="menu-item-heading">
+                                <strong>{item.name}</strong>
+                                {item.price && <span>{item.price}</span>}
+                              </div>
+                              {item.section && <p className="meal-item-section">{item.section}</p>}
+                              {item.description && <p>{item.description}</p>}
+                              <DietaryTags item={item} />
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="meal-card-actions">
+                          <button
+                            type="button"
+                            className="primary-button"
+                            onClick={() => onOpenMenu(place.restaurant, place.location || location)}
+                          >
+                            See full menu
+                          </button>
+                          {place.officialWebsite && (
+                            <a href={place.officialWebsite} target="_blank" rel="noreferrer">
+                              Website <ExternalLinkIcon />
+                            </a>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {count < FEW_RESTAURANTS && (
+                  <div className="meal-find-more">
+                    <p>
+                      {count === 0
+                        ? `No restaurants in ${shortPlace(parsed.location) || "your city"} with ${
+                            parsed.dish ? `“${parsed.dish}”` : "this dish"
+                          } have been added yet.`
+                        : `Only ${plural(count, "restaurant")} in ${
+                            shortPlace(parsed.location) || "your city"
+                          } ${count === 1 ? "has" : "have"} been added so far.`}{" "}
+                      Every restaurant menu you look up gets added here.
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => onFindMore(location)}
+                    >
+                      Look up a restaurant
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>,
+          resultsTarget,
+        )}
+    </>
+  );
+}
+
+// ---------- Before a search: how it works ----------
+
+// The three steps of each search, in plain words (the FAQ says the same).
+const HOW_IT_WORKS = {
+  menu: [
+    {
+      title: "Search by name and city",
+      text: "Enter the restaurant's name and its city, then press Go. No account needed.",
+    },
+    {
+      title: "We read it for you",
+      text: "Whether the menu is a web page, a PDF or a photo, we pull out the dishes and prices.",
+    },
+    {
+      title: "Browse it easily",
+      text: "Jump between sections and spot diet labels at a glance. A link to the original menu is always there.",
+    },
+  ],
+  meal: [
+    {
+      title: "Tell us what you'd like",
+      text: "Type a dish and your city, like “ramen” or “pizza”.",
+    },
+    {
+      title: "We check menus in your city",
+      text: "We search every menu that's been looked up nearby, straight from the restaurants' websites.",
+    },
+    {
+      title: "Compare and choose",
+      text: "See matching dishes and prices side by side, with the most-searched restaurants first.",
+    },
+  ],
+};
+
+// Before a search: a drawing of what you'll get (a menu, or meal results)
+// beside the three steps. Shown until the open tab has results.
+function MenuPreview({ mode = "menu" }) {
+  const steps = HOW_IT_WORKS[mode] ?? HOW_IT_WORKS.menu;
+  const dish = (nameWidth, descWidth, tag) => (
+    <div className="art-item">
+      <div className="art-line">
+        <span className="art-name" style={{ maxWidth: `${nameWidth}%` }} />
+        <span className="art-price" />
+      </div>
+      <span className="art-desc" style={{ width: `${descWidth}%` }} />
+      {tag && <span className={`art-tag${tag === "likely" ? " is-likely" : ""}`} />}
+    </div>
+  );
+  const place = (nameWidth, dishes) => (
+    <div className="art-card">
+      <span className="art-rank" />
+      <div className="art-card-body">
+        <span className="art-place" style={{ width: `${nameWidth}%` }} />
+        {dishes.map(([width, tag], index) => (
+          <div key={index}>{dish(width, width + 20, tag)}</div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="intro" aria-labelledby="intro-title">
+      <div className="intro-art" aria-hidden="true">
+        {mode === "meal" ? (
+          <>
+            <span className="art-title" />
+            <div className="art-pills">
+              <span />
+              <span />
+            </div>
+            {place(54, [[44, "labeled"]])}
+            {place(42, [[50], [36, "likely"]])}
+          </>
+        ) : (
+          <>
+            <span className="art-title" />
+            <span className="art-sub" />
+            <span className="art-rule" />
+            {dish(46, 72, "labeled")}
+            <span className="art-divider" />
+            {dish(38, 60)}
+            <span className="art-divider" />
+            {dish(52, 66, "likely")}
+          </>
         )}
       </div>
 
-      {state.status !== "idle" && (
-        <section
-          ref={resultRef}
-          className="menu-result meal-result"
-          aria-busy={state.status === "loading"}
-          aria-label="Meal results"
-        >
-          {state.status === "loading" && (
-            <>
-              <p className="sr-only" role="status">
-                Searching menus…
-              </p>
-              <div className="meal-skeleton" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
-                  <div className="skeleton-card" key={index}>
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                ))}
+      <div className="intro-copy">
+        <h2 id="intro-title">How it works</h2>
+        <ol>
+          {steps.map((step, index) => (
+            <li key={step.title}>
+              <span className="step-number" aria-hidden="true">
+                {index + 1}
+              </span>
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
               </div>
-            </>
-          )}
-
-          {state.status === "error" && (
-            <ErrorCard
-              message={state.error}
-              onRetry={() => search(state.q)}
-              onEdit={() => queryRef.current?.focus()}
-            />
-          )}
-
-          {state.status === "done" && (
-            <>
-              <header className="result-header">
-                <h2>{parsed.dish || state.q}</h2>
-                {filters.length > 0 && (
-                  <div className="meal-filters" aria-label="Search understood as">
-                    {filters.map((filter) => (
-                      <span key={filter}>{filter}</span>
-                    ))}
-                  </div>
-                )}
-                {count > 0 && (
-                  <p className="result-subtitle" role="status">
-                    {plural(dishCount, "dish", "dishes")} at {plural(count, "restaurant")} · most
-                    searched first
-                  </p>
-                )}
-                {count > 0 && result.matchType === "partial" && (
-                  <p className="result-note">
-                    No dish matched every word, so these are the closest matches.
-                  </p>
-                )}
-              </header>
-
-              {count > 0 && (
-                <ol className="meal-restaurants">
-                  {result.restaurants.map((place, index) => (
-                    <li className="meal-card" key={place.key}>
-                      <div className="meal-card-heading">
-                        <span className="meal-rank" aria-hidden="true">
-                          {index + 1}
-                        </span>
-                        <div>
-                          <h3>{place.restaurant}</h3>
-                          {place.location && (
-                            <p className="meal-card-location">{shortPlace(place.location)}</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <ul className="meal-items">
-                        {place.items.map((item, itemIndex) => (
-                          <li key={`${item.name}-${itemIndex}`}>
-                            <div className="menu-item-heading">
-                              <strong>{item.name}</strong>
-                              {item.price && <span>{item.price}</span>}
-                            </div>
-                            {item.section && <p className="meal-item-section">{item.section}</p>}
-                            {item.description && <p>{item.description}</p>}
-                            <DietaryTags item={item} />
-                          </li>
-                        ))}
-                      </ul>
-
-                      <div className="meal-card-actions">
-                        <button
-                          type="button"
-                          className="primary-button"
-                          onClick={() => onOpenMenu(place.restaurant, place.location || location)}
-                        >
-                          See full menu
-                        </button>
-                        {place.officialWebsite && (
-                          <a href={place.officialWebsite} target="_blank" rel="noreferrer">
-                            Website <ExternalLinkIcon />
-                          </a>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              {count < FEW_RESTAURANTS && (
-                <div className="meal-find-more">
-                  <p>
-                    {count === 0
-                      ? `No restaurants in ${shortPlace(parsed.location) || "your city"} with ${
-                          parsed.dish ? `“${parsed.dish}”` : "this dish"
-                        } have been added yet.`
-                      : `Only ${plural(count, "restaurant")} in ${
-                          shortPlace(parsed.location) || "your city"
-                        } ${count === 1 ? "has" : "have"} been added so far.`}{" "}
-                    Every restaurant menu you look up gets added here.
-                  </p>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => onFindMore(location)}
-                  >
-                    Look up a restaurant
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
-    </>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -1260,6 +1371,9 @@ function App() {
   const [menuState, setMenuState] = useState({ status: "idle" });
   // Set when a restaurant has several locations: { restaurant, place, locations }
   const [locationChoices, setLocationChoices] = useState(null);
+  // Meal results are drawn into this box, below the search box.
+  const [mealResultsEl, setMealResultsEl] = useState(null);
+  const [mealStatus, setMealStatus] = useState("idle");
   // A meal search for the meal tab to run (from a shared link or the Back button).
   const [mealCommand, setMealCommand] = useState(() =>
     initialUrl.tab === "meal" && initialUrl.q ? { q: initialUrl.q, id: 0 } : null,
@@ -1342,6 +1456,27 @@ function App() {
         error: error.message || "Menu search failed.",
       });
     }
+  };
+
+  // The logo goes back to a fresh start: no searches, no results, the
+  // restaurant tab open. The remembered city and recent searches stay.
+  const [mealResetKey, setMealResetKey] = useState(0);
+  const resetAll = (event) => {
+    // Let Cmd/Ctrl-click and middle-click open a new tab as usual.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    menuRequestRef.current?.abort();
+    menuRequestRef.current = null;
+    setMenuState({ status: "idle" });
+    setMenuHint(null);
+    setLocationChoices(null);
+    setRestaurant("");
+    setMealCommand(null);
+    setMealResetKey((key) => key + 1);
+    setActiveTab("menu");
+    tabUrls.current = { menu: { tab: "menu" }, meal: { tab: "meal" } };
+    if (window.location.search) window.history.pushState(null, "", window.location.pathname);
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const cancelMenuSearch = () => {
@@ -1461,12 +1596,13 @@ function App() {
         />
       )}
       <main className="poster">
-        <section className="hero" aria-label="Show Me the Menu">
-          <h1 className="text-logo" aria-label="Show Me the Restaurant Menu!">
-            <span>Show me the</span>
-            <span>Restaurant menu!</span>
-          </h1>
+        <h1 className="text-logo">
+          <a href="/" onClick={resetAll} aria-label="Show me the Restaurant Menu! Start over">
+            <span>Show me the</span> <span>Restaurant menu!</span>
+          </a>
+        </h1>
 
+        <section className="search-card" aria-label="Search">
           <div className="mode-tabs" role="tablist" aria-label="Search type">
             {SEARCH_TABS.map((tab) => (
               <button
@@ -1494,89 +1630,90 @@ function App() {
               </button>
             ))}
           </div>
-        </section>
 
-        {/* Both panels stay mounted so each tab keeps its search and results. */}
-        <div
-          id="meal-panel"
-          className="search-panel"
-          role="tabpanel"
-          aria-labelledby="meal-tab"
-          hidden={activeTab !== "meal"}
-        >
-          <MealSearch
-            location={location}
-            onLocationChange={setLocation}
-            recentPlaces={recentPlaces}
-            onPlaceUsed={rememberPlace}
-            onOpenMenu={openRestaurantMenu}
-            onSearched={(q, place, options) => {
-              const values = { tab: "meal", q, location: place };
-              tabUrls.current.meal = values;
-              writeUrl(values, options);
-            }}
-            command={mealCommand}
-            queryRef={mealQueryRef}
-            onFindMore={(place) => {
-              // Carry the city over so they only need to type a restaurant.
-              if (place.trim()) setLocation(place);
-              switchTab("menu");
-              window.setTimeout(editMenuSearch, 0);
-            }}
-          />
-        </div>
+          {/* Both panels stay mounted so each tab keeps its search and results. */}
+          <div
+            id="meal-panel"
+            className="search-panel"
+            role="tabpanel"
+            aria-labelledby="meal-tab"
+            hidden={activeTab !== "meal"}
+          >
+            <MealSearch
+              key={mealResetKey}
+              location={location}
+              onLocationChange={setLocation}
+              recentPlaces={recentPlaces}
+              onPlaceUsed={rememberPlace}
+              onOpenMenu={openRestaurantMenu}
+              onSearched={(q, place, options) => {
+                const values = { tab: "meal", q, location: place };
+                tabUrls.current.meal = values;
+                writeUrl(values, options);
+              }}
+              command={mealCommand}
+              queryRef={mealQueryRef}
+              resultsTarget={mealResultsEl}
+              onStatusChange={setMealStatus}
+              onFindMore={(place) => {
+                // Carry the city over so they only need to type a restaurant.
+                if (place.trim()) setLocation(place);
+                switchTab("menu");
+                window.setTimeout(editMenuSearch, 0);
+              }}
+            />
+          </div>
 
-        <div
-          id="menu-panel"
-          className="search-panel"
-          role="tabpanel"
-          aria-labelledby="menu-tab"
-          hidden={activeTab !== "menu"}
-        >
-          <div className="search-area">
-            <p className="search-prompt">I want to see the menu for…</p>
+          <div
+            id="menu-panel"
+            className="search-panel"
+            role="tabpanel"
+            aria-labelledby="menu-tab"
+            hidden={activeTab !== "menu"}
+          >
+            <div className="search-area">
+              <p className="search-prompt">I want to see the menu for…</p>
 
-            <form className="search-form" onSubmit={submitSearch} noValidate>
-              <TextField
-                id="restaurant"
-                label="Restaurant"
-                name="restaurant"
-                placeholder="Restaurant"
-                value={restaurant}
-                onChange={(value) => {
-                  setRestaurant(value);
-                  if (menuHint?.field === "restaurant") setMenuHint(null);
-                }}
-                inputRef={restaurantRef}
-                invalid={menuHint?.field === "restaurant"}
-                hintId="menu-form-hint"
-                clearLabel="Clear restaurant"
-                autoCapitalize="words"
-              />
-              <LocationPicker
-                id="location"
-                value={location}
-                onChange={(value) => {
-                  setLocation(value);
-                  if (menuHint?.field === "location") setMenuHint(null);
-                }}
-                inputRef={menuLocationRef}
-                recentPlaces={recentPlaces}
-                invalid={menuHint?.field === "location"}
-                hintId="menu-form-hint"
-              />
-              <button type="submit" className="go-button">
-                Go!
-              </button>
-            </form>
-            {menuHint && (
-              <p id="menu-form-hint" className="form-hint" role="alert">
-                {menuHint.text}
-              </p>
-            )}
+              <form className="search-form" onSubmit={submitSearch} noValidate>
+                <TextField
+                  id="restaurant"
+                  label="Restaurant"
+                  name="restaurant"
+                  placeholder="Restaurant"
+                  value={restaurant}
+                  onChange={(value) => {
+                    setRestaurant(value);
+                    if (menuHint?.field === "restaurant") setMenuHint(null);
+                  }}
+                  inputRef={restaurantRef}
+                  invalid={menuHint?.field === "restaurant"}
+                  hintId="menu-form-hint"
+                  clearLabel="Clear restaurant"
+                  autoCapitalize="words"
+                />
+                <LocationPicker
+                  id="location"
+                  value={location}
+                  onChange={(value) => {
+                    setLocation(value);
+                    if (menuHint?.field === "location") setMenuHint(null);
+                  }}
+                  inputRef={menuLocationRef}
+                  recentPlaces={recentPlaces}
+                  invalid={menuHint?.field === "location"}
+                  hintId="menu-form-hint"
+                />
+                <button type="submit" className="go-button">
+                  Go!
+                </button>
+              </form>
+              {menuHint && (
+                <p id="menu-form-hint" className="form-hint" role="alert">
+                  {menuHint.text}
+                </p>
+              )}
 
-            {menuState.status === "idle" &&
-              (recentMenus.length > 0 ? (
+              {menuState.status === "idle" && recentMenus.length > 0 && (
                 <div className="suggestion-row">
                   <p className="suggestion-label">Recent</p>
                   <ul>
@@ -1591,6 +1728,7 @@ function App() {
                             searchForMenu(item.restaurant, item.location, item.choice);
                           }}
                         >
+                          <ClockIcon />
                           {item.label || item.restaurant}
                           <span className="chip-sub">{shortPlace(item.location)}</span>
                         </button>
@@ -1601,14 +1739,13 @@ function App() {
                     Clear
                   </button>
                 </div>
-              ) : (
-                <p className="search-help">
-                  Type a restaurant and its city. We find the menu on the restaurant's own website
-                  and show it here, easy to read.
-                </p>
-              ))}
+              )}
+            </div>
           </div>
+        </section>
 
+        {/* Results sit below the search box, one area per tab. */}
+        <div hidden={activeTab !== "menu"}>
           {menuState.status !== "idle" && (
             <section
               ref={menuResultRef}
@@ -1656,12 +1793,16 @@ function App() {
             </section>
           )}
         </div>
+        <div ref={setMealResultsEl} hidden={activeTab !== "meal"} />
+
+        {(activeTab === "menu" ? menuState.status : mealStatus) === "idle" && (
+          <MenuPreview mode={activeTab} />
+        )}
 
         <footer className="site-footer">
-          <nav aria-label="More about Show Me the Menu">
+          <nav aria-label="More about Show me the Restaurant Menu">
             <a href="/faq.html">FAQ</a>
-            {/* Contact form is hidden on the FAQ page for now.
-            <a href="/faq.html#contact">Contact us</a> */}
+            <a href="/faq.html#contact">Contact us</a>
           </nav>
           <p>Menus come from each restaurant's own website.</p>
         </footer>

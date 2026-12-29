@@ -278,10 +278,6 @@
         font-weight: 800;
       }
 
-      .field-error[hidden] {
-        display: none;
-      }
-
       /* Hidden from people; spam bots fill it in. */
       .trap {
         position: absolute;
@@ -641,7 +637,6 @@
           </div>
         </section>
 
-        <!-- Contact form, hidden for now. Remove this comment to bring it back.
         <hr class="divider" />
 
         <section id="contact" aria-labelledby="contact-title">
@@ -732,8 +727,6 @@
           </form>
         </section>
 
-        -->
-
         <nav class="nav-links" aria-label="Back">
           <a href="/" class="nav-link">← Back to Show me the Restaurant Menu</a>
         </nav>
@@ -745,11 +738,11 @@
 
     <script>
       (function () {
-        // Formspree form that receives the messages.
-        var FORM_ENDPOINT = "https://formspree.io/f/xlgqpnzy";
+        // The Formspree form that receives messages. It's not a secret: the
+        // browser sends each message straight to this address.
+        var FORM_ENDPOINT = "https://formspree.io/f/moewrlgn";
 
         var form = document.getElementById("contactForm");
-        if (!form) return; // The contact form is commented out.
         var button = document.getElementById("submitBtn");
         var errorBox = document.getElementById("formError");
         var success = document.getElementById("formSuccess");

@@ -7,7 +7,7 @@
   margin: 0 auto;
   color: var(--crimson);
   font-family: "Archivo Black", Impact, sans-serif;
-  font-size: clamp(2.2rem, 7vw, 6.5rem);
+  font-size: clamp(1.9rem, 4.1vw, 3.6rem);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1;
@@ -15,8 +15,26 @@
   text-transform: uppercase;
 }
 
+/* The logo is a link that starts over. */
+.text-logo a {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 140ms ease;
+}
+
+.text-logo a:hover {
+  opacity: 0.85;
+}
+
+.text-logo a:focus-visible {
+  border-radius: 8px;
+  outline: 4px solid var(--ink);
+  outline-offset: 6px;
+}
+
+/* One line on wide screens; two lines on phones (below). */
 .text-logo span {
-  display: block;
+  display: inline;
 }
 
 /* ---------- Tabs ---------- */
@@ -24,21 +42,18 @@
 .mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-  max-width: 1120px;
-  margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
-  padding: 0.4rem;
-  border: 4px solid var(--ink);
+  gap: 6px;
+  padding: 5px;
+  border: 3px solid var(--ink);
   border-radius: 10px;
-  background: var(--fill);
 }
 
 .mode-tab {
-  min-height: 3rem;
-  padding: 0.6em 0.8em;
+  min-height: 2.9rem;
+  padding: 0.5em 0.8em;
   border-radius: 6px;
   color: var(--crimson);
-  font-size: clamp(0.95rem, 2vw, 1.6rem);
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -61,6 +76,68 @@
 
 .tab-label-short {
   display: none;
+}
+
+/* Computers and tablets: folder tabs on a crimson line, labels in the same
+   uppercase heading type as restaurant names. Phones keep the boxed tabs. */
+@media (min-width: 601px) {
+  .mode-tabs {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-bottom: 3px solid var(--crimson);
+    border-radius: 0;
+  }
+
+  .mode-tab {
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+    min-height: 3rem;
+    padding: 0.55rem 1.25rem;
+    border-radius: 8px 8px 0 0;
+    background: rgba(250, 208, 191, 0.55);
+    box-shadow:
+      inset 1.5px 1.5px 0 rgba(220, 20, 60, 0.35),
+      inset -1.5px 0 0 rgba(220, 20, 60, 0.35);
+    font-family: "Archivo Black", Impact, sans-serif;
+    font-size: clamp(0.92rem, 1.3vw, 1.1rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .mode-tab:hover {
+    background: rgba(250, 208, 191, 0.85);
+  }
+
+  .mode-tab[aria-selected="true"] {
+    color: var(--cream);
+    background: var(--crimson);
+    box-shadow: none;
+  }
+
+  /* A small icon before each label: a page for menus, a magnifier for meals. */
+  .mode-tab::before {
+    content: "";
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    background: currentColor;
+    -webkit-mask: var(--tab-icon) center / contain no-repeat;
+    mask: var(--tab-icon) center / contain no-repeat;
+  }
+
+  #menu-tab {
+    --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='1.8' width='10' height='12.4' rx='1.5'/%3E%3Cpath d='M5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h2.6'/%3E%3C/svg%3E");
+  }
+
+  #meal-tab {
+    --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E");
+  }
 }
 
 /* ---------- Meal results ---------- */
@@ -357,8 +434,8 @@
     font-size: min(2.6rem, calc((100vw - 2.5rem) / 11));
   }
 
-  .mode-tabs {
-    border-width: 3px;
+  .text-logo span {
+    display: block;
   }
 
   .mode-tab {

@@ -115,36 +115,38 @@ button:disabled {
 .poster {
   min-height: 100svh;
   overflow-x: clip;
-  padding: clamp(2.9rem, 5.8vw, 5.1rem) var(--page-pad) 5rem;
+  padding: clamp(2rem, 4vw, 3.5rem) var(--page-pad) 4rem;
   background: var(--sand);
 }
 
-.hero {
-  max-width: 1320px;
-  margin: 0 auto;
+/* ---------- Search box: tabs and the open tab's form ---------- */
+
+.search-card {
+  max-width: 1120px;
+  margin: clamp(1.25rem, 2.5vw, 2rem) auto 0;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  background: var(--fill);
 }
 
-/* ---------- Search area ---------- */
-
 .search-area {
-  max-width: 1120px;
-  margin: clamp(1.5rem, 3vw, 3rem) auto 0;
-  padding-bottom: clamp(1.75rem, 3vw, 2.8rem);
+  margin-top: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .search-prompt {
   color: var(--crimson);
-  font-size: clamp(1.85rem, 4.8vw, 4rem);
+  font-size: clamp(1.6rem, 3.4vw, 3rem);
   font-weight: 700;
-  letter-spacing: -0.09rem;
+  letter-spacing: -0.08rem;
   line-height: 1;
 }
 
 .search-form {
   display: grid;
   grid-template-columns: minmax(0, 2.25fr) minmax(0, 3fr) auto;
-  gap: clamp(0.7rem, 2vw, 1.7rem);
-  margin-top: clamp(1.5rem, 3.4vw, 3rem);
+  gap: clamp(0.6rem, 1.5vw, 1.2rem);
+  margin-top: clamp(1rem, 2vw, 1.6rem);
   align-items: stretch;
 }
 
@@ -157,14 +159,14 @@ button:disabled {
 .search-form input {
   width: 100%;
   min-width: 0;
-  min-height: clamp(4.4rem, 9vw, 7.15rem);
+  min-height: clamp(3.4rem, 6vw, 5.2rem);
   /* Room on the right for the × button, so text never runs under it. */
-  padding: 0.35em calc(clamp(1.5rem, 3.3vw, 2.5rem) * 1.6 + 0.6rem) 0.35em 0.42em;
+  padding: 0.35em calc(clamp(1.4rem, 2.4vw, 2rem) * 1.6 + 0.6rem) 0.35em 0.5em;
   border: 4px solid var(--ink);
   border-radius: 10px;
   color: var(--crimson);
-  background: var(--fill);
-  font-size: clamp(1.1rem, 2.5vw, 3.45rem);
+  background: rgba(255, 255, 255, 0.12);
+  font-size: clamp(1.1rem, 2vw, 2.2rem);
   font-weight: 700;
   letter-spacing: -0.035em;
   text-overflow: ellipsis;
@@ -203,13 +205,13 @@ button:disabled {
 }
 
 .go-button {
-  min-height: clamp(4.4rem, 9vw, 7.15rem);
-  padding: 0 0.6em;
+  min-height: clamp(3.4rem, 6vw, 5.2rem);
+  padding: 0 0.8em;
   border: 4px solid var(--crimson);
   border-radius: 10px;
   color: var(--cream);
   background: var(--crimson);
-  font-size: clamp(1.1rem, 2.5vw, 3.45rem);
+  font-size: clamp(1.1rem, 2vw, 2.2rem);
   font-weight: 700;
   letter-spacing: -0.035em;
   transition:
@@ -239,7 +241,7 @@ button:disabled {
   border-radius: 50%;
   color: var(--crimson);
   background: rgba(255, 255, 255, 0.45);
-  font-size: clamp(1.5rem, 3.3vw, 2.5rem);
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
   font-weight: 700;
   line-height: 1;
   transform: translateY(-50%);
@@ -258,15 +260,6 @@ button:disabled {
   background: var(--crimson);
   font-size: clamp(0.95rem, 1.5vw, 1.1rem);
   font-weight: 800;
-}
-
-.search-help {
-  max-width: 44rem;
-  margin-top: 1.1rem;
-  font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-  font-weight: 700;
-  line-height: 1.45;
-  opacity: 0.85;
 }
 
 /* ---------- City suggestions ---------- */
@@ -325,25 +318,84 @@ button:disabled {
 
 /* ---------- Chips and buttons ---------- */
 
+/* "Try" examples and "Recent" searches under a form: small, one tidy row. */
 .suggestion-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: 0.6rem;
   align-items: center;
-  margin-top: 1.25rem;
+  margin-top: 0.9rem;
 }
 
 .suggestion-row ul {
-  display: contents;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
   list-style: none;
 }
 
 .suggestion-label {
-  margin-right: 0.15rem;
-  font-size: 0.85rem;
+  flex: none;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
   text-transform: uppercase;
+}
+
+/* Soft filled pills with a small icon; they turn crimson when pointed at. */
+.suggestion-row .chip {
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.7rem;
+  border: 0;
+  background: rgba(250, 208, 191, 0.55);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(220, 20, 60, 0.35),
+    0 2px 0 rgba(95, 25, 20, 0.14);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.suggestion-row .chip .icon {
+  flex: none;
+  font-size: 0.95em;
+  opacity: 0.75;
+}
+
+.suggestion-row .chip:hover {
+  color: var(--cream);
+  background: var(--crimson);
+  box-shadow:
+    inset 0 0 0 1.5px var(--crimson),
+    0 3px 0 rgba(95, 25, 20, 0.2);
+  transform: translateY(-1px);
+}
+
+.suggestion-row .chip:hover .icon {
+  opacity: 1;
+}
+
+.suggestion-row .chip:active {
+  box-shadow: inset 0 0 0 1.5px var(--crimson);
+  transform: translateY(1px);
+}
+
+.suggestion-row .text-button {
+  flex: none;
+  min-height: 2.25rem;
+  font-size: 0.88rem;
 }
 
 .chip {
@@ -434,7 +486,7 @@ button:disabled {
 
 .menu-result {
   max-width: 1120px;
-  margin: 0 auto;
+  margin: clamp(2rem, 4vw, 3rem) auto 0;
   padding-top: 1.5rem;
   border-top: 5px solid var(--ink);
   scroll-margin-top: 1rem;
@@ -469,44 +521,67 @@ button:disabled {
 .result-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1.1rem;
+  gap: 0.45rem;
+  margin-top: 1rem;
 }
 
+/* "Original menu", "Restaurant website" and the like: the same small soft
+   pills as the search suggestions. */
 .action-link {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 3px solid var(--crimson);
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
   border-radius: 999px;
   color: var(--crimson);
-  font-weight: 800;
+  background: rgba(250, 208, 191, 0.55);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(220, 20, 60, 0.35),
+    0 2px 0 rgba(95, 25, 20, 0.14);
+  font-size: 0.88rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1;
   text-decoration: none;
-  transition: background 140ms ease;
+  white-space: nowrap;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
 }
 
-.action-link:hover {
-  background: var(--fill-strong);
-}
-
+.action-link:hover,
 .action-link.is-primary {
   color: var(--cream);
   background: var(--crimson);
+  box-shadow:
+    inset 0 0 0 1.5px var(--crimson),
+    0 3px 0 rgba(95, 25, 20, 0.2);
+}
+
+.action-link:hover {
+  transform: translateY(-1px);
 }
 
 .action-link.is-primary:hover {
-  border-color: var(--crimson-dark);
   background: var(--crimson-dark);
+  box-shadow:
+    inset 0 0 0 1.5px var(--crimson-dark),
+    0 3px 0 rgba(95, 25, 20, 0.2);
+}
+
+.action-link:active {
+  transform: translateY(1px);
 }
 
 .other-menus {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1rem;
+  gap: 0.3rem 0.9rem;
   align-items: baseline;
-  margin-top: 1rem;
+  margin-top: 0.8rem;
+  font-size: 0.88rem;
   font-weight: 800;
 }
 
@@ -703,12 +778,13 @@ button:disabled {
 /* Long prices ("$2.95; Choose Carne Asada… +2.00") wrap instead of running
    off the screen. */
 .menu-item-heading span {
-  flex: 0 1 auto;
-  min-width: 0;
+  /* Short prices never break ("16" stays whole, even beside a long name);
+     long ones ("$2.95; Choose Carne Asada… +2.00") wrap between words. */
+  flex: 0 0 auto;
   max-width: 50%;
   color: var(--crimson);
   font-weight: 800;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: right;
 }
 
@@ -754,6 +830,207 @@ button:disabled {
   margin: 0.6rem 0 1rem;
   font-weight: 700;
   line-height: 1.6;
+}
+
+/* ---------- Before a search: how it works ---------- */
+
+/* Steps line up with the top of the drawing, whichever tab is open. */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(2rem, 4vw, 3.5rem);
+  align-items: flex-start;
+  max-width: 1120px;
+  margin: clamp(2.5rem, 6vw, 5rem) auto 0;
+}
+
+/* A drawing of a finished menu, made of bars. */
+.intro-art {
+  display: flex;
+  flex: 1 1 26rem;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  padding: 1.75rem;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 10px 10px 0 rgba(95, 25, 20, 0.18);
+}
+
+.intro-art span {
+  display: block;
+  border-radius: 6px;
+}
+
+.art-title {
+  width: 58%;
+  height: 30px;
+  background: var(--crimson);
+}
+
+.art-sub {
+  width: 34%;
+  height: 12px;
+  background: rgba(95, 25, 20, 0.35);
+}
+
+.intro-art .art-rule {
+  height: 4px;
+  margin-top: 0.4rem;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+.intro-art .art-divider {
+  border-top: 2px dashed rgba(95, 25, 20, 0.3);
+  border-radius: 0;
+}
+
+.art-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.art-line {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.art-name {
+  flex-grow: 1;
+  height: 16px;
+  background: var(--ink);
+}
+
+.art-price {
+  flex: none;
+  width: 3rem;
+  height: 16px;
+  background: var(--crimson);
+}
+
+.art-desc {
+  height: 10px;
+  background: rgba(95, 25, 20, 0.28);
+}
+
+.intro-art .art-tag {
+  width: 5.5rem;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.intro-art .art-tag.is-likely {
+  width: 6.5rem;
+  box-sizing: border-box;
+  border: 2px dashed var(--ink);
+  background: transparent;
+}
+
+/* Meal results in the drawing: a query, its filters and two ranked places. */
+.art-pills {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.intro-art .art-pills span {
+  width: 4.5rem;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--crimson);
+}
+
+.art-card {
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.9rem;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+}
+
+.intro-art .art-rank {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--crimson);
+}
+
+.art-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.art-place {
+  height: 18px;
+  margin-top: 0.3rem;
+  background: var(--crimson);
+}
+
+.intro-copy {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.intro-copy h2 {
+  color: var(--crimson);
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+  letter-spacing: -0.05em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.intro-copy ol {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  list-style: none;
+}
+
+.intro-copy li {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--cream);
+  background: var(--crimson);
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: 1.25rem;
+}
+
+.intro-copy h3 {
+  color: var(--crimson);
+  font-family: "Archivo Black", Impact, sans-serif;
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.intro-copy p {
+  margin-top: 0.35rem;
+  font-size: clamp(1.02rem, 1.5vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 /* ---------- Footer ---------- */
@@ -904,11 +1181,17 @@ button:disabled {
     gap: 0.6rem;
   }
 
+  .search-card {
+    padding: 0.85rem;
+    border-width: 3px;
+    border-radius: 12px;
+  }
+
   .search-form input,
   .go-button {
-    min-height: 3.6rem;
+    min-height: 3.4rem;
     border-width: 3px;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
   }
 
   .search-form input {
@@ -927,21 +1210,46 @@ button:disabled {
   }
 
   .search-prompt {
-    font-size: clamp(1.55rem, 7vw, 2.2rem);
+    font-size: clamp(1.45rem, 6.5vw, 2rem);
   }
 
   .search-area {
-    margin-top: 1.5rem;
-    padding-bottom: 1.5rem;
+    margin-top: 1rem;
+  }
+
+  .suggestion-row ul {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* With nothing after it, the row runs to the box's edge, so it's clear it
+     scrolls. ("Recent" keeps room for its Clear button.) */
+  .suggestion-row ul:last-child {
+    margin-right: -0.85rem;
+    padding-right: 0.85rem;
+  }
+
+  .suggestion-row ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .suggestion-row .chip {
+    min-height: 2.5rem;
+  }
+
+  /* On phones only the steps show; the menu drawing is left out. */
+  .intro-art {
+    display: none;
   }
 
   .menu-section li p {
     font-size: 1rem;
   }
 
-  .result-actions .action-link {
-    flex: 1 1 auto;
-    justify-content: center;
+  .action-link {
+    min-height: 2.5rem;
   }
 
   .menu-item-heading {
