@@ -407,12 +407,17 @@ const NOT_THE_FOOD = {
   rice: /\brice[\s-]+(?:paper|wine|vinegar|flour|crackers?|noodles?)\b/gi,
   // "Nut-free" and "no nuts" mean the opposite; water chestnuts aren't nuts.
   nut: /\b(?:tree[\s-]+)?nuts?[\s-]*free\b|\b(?:no|without|contains\s+no)\s+(?:tree\s+)?nuts?\b|\bwater[\s-]+chestnuts?\b/gi,
-  // A splash of fish sauce doesn't make a fish dish.
-  fish: /\bfish[\s-]+sauce\b/gi,
+  // A splash of fish sauce, or anchovy in a butter or dressing, doesn't make a
+  // fish dish.
+  fish: /\bfish[\s-]+sauce\b|\banchov(?:y|ies)[\s-]+(?:butter|dressing|aioli|vinaigrette|sauce|oil|crumbs?|breadcrumbs?)\b/gi,
   seafood:
     /\bfish[\s-]+sauce\b|\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
   shellfish: /\boyster[\s-]+(?:sauce|mushrooms?)\b|\bclam[\s-]+juice\b/gi,
   oyster: /\boyster[\s-]+(?:sauce|mushrooms?)\b/gi,
+  // Savory dishes with dessert words: crab cakes, pot pie, Yorkshire pudding,
+  // tomato tart.
+  dessert:
+    /\b(?:crab|fish|rice|potato|corn|salmon|shrimp|lobster|hoe|johnny|griddle)[\s-]+cakes?\b|\b(?:pot|shepherd'?s|cottage|pork|meat|chicken|steak|beef|fish|chicken[\s-]+pot)[\s-]+pies?\b|\b(?:yorkshire|black|blood)[\s-]+puddings?\b|\b(?:tomato|onion|leek|mushroom|cheese|savou?ry)[\s-]+tarts?\b/gi,
 };
 
 // Kinds of a food that count as a match for the general word: a "cheese"
@@ -500,8 +505,8 @@ const FOOD_FAMILIES = {
     "snapper",
     "swordfish",
     "mackerel",
-    "anchovy",
-    "anchovies",
+    // Anchovy is left out: on menus it's nearly always a seasoning (Caesar
+    // dressing, butters, pizza), not the fish a dish is about.
     "sardine",
     "branzino",
     "sole",
@@ -635,6 +640,75 @@ const FOOD_FAMILIES = {
     "chow mein",
     "glass noodle",
   ],
+  dessert: [
+    "cake",
+    "cheesecake",
+    "cupcake",
+    "brownie",
+    "blondie",
+    "cookie",
+    "pie",
+    "tart",
+    "crumble",
+    "cobbler",
+    "sorbet",
+    "sorbetto",
+    "gelato",
+    "ice cream",
+    "sundae",
+    "affogato",
+    "granita",
+    "semifreddo",
+    "mousse",
+    "pudding",
+    "panna cotta",
+    "custard",
+    "flan",
+    "creme brulee",
+    "crème brûlée",
+    "tiramisu",
+    "cannoli",
+    "churro",
+    "donut",
+    "doughnut",
+    "beignet",
+    "macaron",
+    "eclair",
+    "éclair",
+    "profiterole",
+    "souffle",
+    "soufflé",
+    "parfait",
+    "trifle",
+    "baklava",
+    "mochi",
+    "halva",
+    "fudge",
+  ],
+  sandwich: [
+    "hero",
+    "sub",
+    "hoagie",
+    "club",
+    "panini",
+    "grilled cheese",
+    "melt",
+    "blt",
+    "banh mi",
+    "po boy",
+    "po' boy",
+    "cubano",
+    "reuben",
+    "torta",
+  ],
+  burger: [
+    "cheeseburger",
+    "hamburger",
+    "smashburger",
+    "smash burger",
+    "veggie burger",
+    "baconburger",
+  ],
   mushroom: [
     "shiitake",
     "chanterelle",
@@ -673,9 +747,43 @@ function wordMatcher(variants) {
     "iu",
   );
   const ignore = variants.map((variant) => NOT_THE_FOOD[variant]).find(Boolean);
+  // Blank out ignored phrases without moving the rest of the text.
+  const clean = (text) =>
+    ignore ? text.replace(ignore, (phrase) => " ".repeat(phrase.length)) : text;
   return {
-    test: (text) => pattern.test(ignore ? text.replace(ignore, " ") : text),
+    test: (text) => pattern.test(clean(text)),
+    // Word numbers where the food is named: "whole grilled branzino" → [2].
+    positions: (text) => {
+      const cleaned = clean(text);
+      const global = new RegExp(pattern.source, "giu");
+      return [...cleaned.matchAll(global)].map(
+        (match) => (cleaned.slice(0, match.index).match(/[\p{L}\p{N}]+/gu) ?? []).length,
+      );
+    },
   };
+}
+
+// Words of a search must describe each other, so they have to sit close
+// together: "whole fish" finds "whole grilled branzino" but not "whole
+// prawns ... anchovy butter". A word met in a one-food section heading
+// ("Sandwiches" for "chicken sandwich") counts wherever it is.
+const NEAR_WORDS = 4;
+
+function wordsAreNear(matchers, row) {
+  const section = isMixedSection(row.section) ? "" : (row.section ?? "");
+  const ownText = [row.name, row.description].filter(Boolean).join(" ");
+  const lists = matchers
+    .filter((matcher) => !(section && matcher.test(section)))
+    .map((matcher) => matcher.positions(ownText));
+  if (lists.length < 2) return true;
+  if (lists.some((list) => !list.length)) return false;
+  // Is there one position from each list, all within NEAR_WORDS of each other?
+  const tryFrom = (index, low, high) => {
+    if (high - low > NEAR_WORDS) return false;
+    if (index === lists.length) return true;
+    return lists[index].some((at) => tryFrom(index + 1, Math.min(low, at), Math.max(high, at)));
+  };
+  return lists[0].some((at) => tryFrom(1, at, at));
 }
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -699,6 +807,14 @@ const ADD_ON_NAME =
 // Whole sections that hold only extras ("Add-Ons", "Extras", "Toppings").
 const ADD_ON_SECTION =
   /^\s*(?:add[\s-]*ons?|extras|modifiers|toppings|additions|enhancements|substitutions|make\s+it\s+a\s+meal)\s*$/i;
+
+// Headings that group several foods: "Sandwiches & Burgers", "Soups and
+// Salads", "Tacos, Burritos", "Pasta / Risotto".
+const MIXED_SECTION = /&|\+|\/|,|\band\b/i;
+
+function isMixedSection(section) {
+  return MIXED_SECTION.test(section ?? "");
+}
 
 function isAddOn(row) {
   return (
@@ -755,6 +871,13 @@ export async function searchMeals(text, { location } = {}) {
   const excluded = excludedDietTags(parsed);
   const textOf = (row) =>
     [row.name, row.description, row.section].filter(Boolean).join(" ");
+  // What a dish is matched on: its name and description, plus its section
+  // heading only when the heading is about one food. Under "Burgers", "The
+  // Classic" is a burger; under "Sandwiches & Burgers", a chicken club is not.
+  const matchText = (row) =>
+    [row.name, row.description, isMixedSection(row.section) ? null : row.section]
+      .filter(Boolean)
+      .join(" ");
   const wantsSpicy = SPICY_QUERY.test(parsed.dish);
   SPICY_QUERY.lastIndex = 0;
   // Words still to match once "spicy" is handled as a requirement.
@@ -802,8 +925,10 @@ export async function searchMeals(text, { location } = {}) {
   let matches = candidates;
   let matchType = matchers.length ? "similar" : "all";
   if (matchers.length) {
-    const hits = (row) => matchers.filter((m) => m.test(textOf(row))).length;
-    const every = candidates.filter((row) => hits(row) === matchers.length);
+    const hits = (row) => matchers.filter((m) => m.test(matchText(row))).length;
+    const every = candidates.filter(
+      (row) => hits(row) === matchers.length && wordsAreNear(matchers, row),
+    );
     // Close matches only for longer searches, and only missing one word:
     // "mango rice" needs both words, so plain rice dishes don't show.
     const some =

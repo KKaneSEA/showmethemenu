@@ -78,6 +78,25 @@
   display: none;
 }
 
+/* A small icon before each label: a page for menus, a magnifier for meals. */
+.mode-tab::before {
+  content: "";
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  background: currentColor;
+  -webkit-mask: var(--tab-icon) center / contain no-repeat;
+  mask: var(--tab-icon) center / contain no-repeat;
+}
+
+#menu-tab {
+  --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='1.8' width='10' height='12.4' rx='1.5'/%3E%3Cpath d='M5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h2.6'/%3E%3C/svg%3E");
+}
+
+#meal-tab {
+  --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E");
+}
+
 /* Computers and tablets: folder tabs on a crimson line, labels in the same
    uppercase heading type as restaurant names. Phones keep the boxed tabs. */
 @media (min-width: 601px) {
@@ -118,25 +137,6 @@
     color: var(--cream);
     background: var(--crimson);
     box-shadow: none;
-  }
-
-  /* A small icon before each label: a page for menus, a magnifier for meals. */
-  .mode-tab::before {
-    content: "";
-    flex: none;
-    width: 1.1em;
-    height: 1.1em;
-    background: currentColor;
-    -webkit-mask: var(--tab-icon) center / contain no-repeat;
-    mask: var(--tab-icon) center / contain no-repeat;
-  }
-
-  #menu-tab {
-    --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='1.8' width='10' height='12.4' rx='1.5'/%3E%3Cpath d='M5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h2.6'/%3E%3C/svg%3E");
-  }
-
-  #meal-tab {
-    --tab-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E");
   }
 }
 
@@ -438,9 +438,46 @@
     display: block;
   }
 
+  /* Underline tabs: uppercase labels in the restaurant-name type, a thick
+     crimson line under the open tab. */
+  .mode-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid rgba(95, 25, 20, 0.25);
+    border-radius: 0;
+  }
+
   .mode-tab {
-    padding: 0.55em 0.4em;
-    font-size: 1.02rem;
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.9rem;
+    margin-bottom: -2px;
+    padding: 0.45rem 0.2rem;
+    border-bottom: 4px solid transparent;
+    border-radius: 6px 6px 0 0;
+    font-family: "Archivo Black", Impact, sans-serif;
+    /* Shrinks a little on narrow phones so both labels fit on one line. */
+    font-size: clamp(0.62rem, 3.05vw, 0.8rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+
+  .mode-tab:hover {
+    background: rgba(250, 208, 191, 0.55);
+  }
+
+  .mode-tab[aria-selected="true"] {
+    border-bottom-color: var(--crimson);
+    background: transparent;
+    opacity: 1;
   }
 
   .tab-label-long {

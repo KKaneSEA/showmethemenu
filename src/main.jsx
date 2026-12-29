@@ -17,6 +17,92 @@ const shortPlace = (place) =>
     .split(",")[0]
     .trim();
 
+// Menus often start lowercase ("chef's spring creation"). Show the first
+// letter capitalized, after any opening quote. Text that starts
+// with a number ("6oz. patty") is left as it is.
+const startCapitalized = (text) =>
+  String(text ?? "").replace(
+    /^([\s"“'‘¡¿]*)(\p{Ll})/u,
+    (_, lead, letter) => `${lead}${letter.toLocaleUpperCase()}`,
+  );
+
+// Dish names in title case: "eggs & anchovies" → "Eggs & Anchovies",
+// "BLACKENED SALMON FILET SANDWICH" → "Blackened Salmon Filet Sandwich".
+// Small joining words stay lowercase ("Cacio e Pepe", "Steak with Fries"),
+// known abbreviations keep their capitals (BLT, BBQ), words with numbers stay
+// as written ("6oz"), and names that already mix capitals ("McDonald's
+// Classic") keep them.
+const SMALL_WORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "or",
+  "of",
+  "the",
+  "with",
+  "in",
+  "on",
+  "to",
+  "for",
+  "by",
+  "at",
+  "de",
+  "del",
+  "della",
+  "di",
+  "da",
+  "du",
+  "e",
+  "y",
+  "et",
+  "la",
+  "le",
+  "les",
+  "el",
+  "al",
+  "alla",
+  "au",
+  "aux",
+  "à",
+  "con",
+  "n",
+  "n'",
+  "'n'",
+]);
+const KEEP_CAPITALS = new Set([
+  "BLT",
+  "BBQ",
+  "NY",
+  "NYC",
+  "LA",
+  "SF",
+  "USA",
+  "GF",
+  "DF",
+  "VG",
+  "IPA",
+  "PB&J",
+  "XL",
+  "XO",
+]);
+
+function dishTitle(name) {
+  const text = String(name ?? "").trim();
+  const letters = text.replace(/[^\p{L}]/gu, "");
+  const shouting = letters.length > 1 && letters === letters.toLocaleUpperCase();
+  let wordNumber = 0;
+  return text.replace(/[\p{L}\p{N}]['’\p{L}\p{N}]*/gu, (word) => {
+    const isFirst = wordNumber++ === 0;
+    if (/\p{N}/u.test(word)) return word;
+    if (shouting && KEEP_CAPITALS.has(word)) return word;
+    // A word the menu already capitalized on purpose stays as it is.
+    if (!shouting && word !== word.toLocaleLowerCase()) return word;
+    const lower = word.toLocaleLowerCase();
+    if (!isFirst && SMALL_WORDS.has(lower)) return lower;
+    return lower.charAt(0).toLocaleUpperCase() + lower.slice(1);
+  });
+}
+
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
 // Remembered between visits: last city, recent searches. Storage can be
@@ -693,10 +779,10 @@ function MenuView({ data, place }) {
                   {section.items.map((item, index) => (
                     <li key={`${item.name}-${index}`}>
                       <div className="menu-item-heading">
-                        <strong>{item.name}</strong>
+                        <strong>{dishTitle(item.name)}</strong>
                         {item.price && <span>{item.price}</span>}
                       </div>
-                      {item.description && <p>{item.description}</p>}
+                      {item.description && <p>{startCapitalized(item.description)}</p>}
                       <DietaryTags item={item} />
                     </li>
                   ))}
@@ -890,11 +976,11 @@ function LocationChoiceDialog({ choices, onChoose, onClose }) {
 // ---------- "Search for a meal" tab ----------
 
 const MEAL_EXAMPLES = [
-  "burger under $20",
-  "vegan tacos",
+  "burgers under $20",
   "spicy noodles",
-  "gluten-free pizza",
+  "whole fish",
   "pasta under $25",
+  "dairy-free dessert",
 ];
 
 // Fewer restaurants than this in the results → invite people to add more.
@@ -1148,11 +1234,11 @@ function MealSearch({
                           {place.items.map((item, itemIndex) => (
                             <li key={`${item.name}-${itemIndex}`}>
                               <div className="menu-item-heading">
-                                <strong>{item.name}</strong>
+                                <strong>{dishTitle(item.name)}</strong>
                                 {item.price && <span>{item.price}</span>}
                               </div>
                               {item.section && <p className="meal-item-section">{item.section}</p>}
-                              {item.description && <p>{item.description}</p>}
+                              {item.description && <p>{startCapitalized(item.description)}</p>}
                               <DietaryTags item={item} />
                             </li>
                           ))}
@@ -1181,12 +1267,12 @@ function MealSearch({
                   <div className="meal-find-more">
                     <p>
                       {count === 0
-                        ? `No restaurants in ${shortPlace(parsed.location) || "your city"} with ${
-                            parsed.dish ? `“${parsed.dish}”` : "this dish"
-                          } have been added yet.`
+                        ? `No restaurants in ${
+                            shortPlace(parsed.location) || "your city"
+                          } have been added with this exact search so far.`
                         : `Only ${plural(count, "restaurant")} in ${
                             shortPlace(parsed.location) || "your city"
-                          } ${count === 1 ? "has" : "have"} been added so far.`}{" "}
+                          } ${count === 1 ? "has" : "have"} been added with this exact search so far.`}{" "}
                       Every restaurant menu you look up gets added here.
                     </p>
                     <button
@@ -1228,7 +1314,7 @@ const HOW_IT_WORKS = {
   meal: [
     {
       title: "Tell us what you'd like",
-      text: "Type a dish and your city, like “ramen” or “pizza”.",
+      text: "Type a dish and your city, like “whole fish” or “chicken sandwich”.",
     },
     {
       title: "We check menus in your city",
