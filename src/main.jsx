@@ -630,6 +630,26 @@ function ErrorCard({ title = "That search didn't work", message, onRetry, onEdit
 
 // ---------- Restaurant menu results ----------
 
+// "Also on their website" only lists links that are clearly another menu
+// (lunch, brunch, happy hour, drinks, kids…), not pages that happen to be
+// linked near the menu ("French flavors", "Announcements", "Order online").
+const OTHER_MENU_WORDS =
+  /\b(?:menus?|lunch|dinner|brunch|breakfast|happy[\s-]*hours?|desserts?|drinks?|wines?|cocktails?|beers?|bar|beverages?|kids|children|late[\s-]*night|prix[\s-]*fixe|tasting|catering|take[\s-]*out|to[\s-]*go|specials?|weekend|holiday|bottles?|sake|spirits|carte|d[ée]jeuner|d[îi]ner|casse[\s-]*cro[uû]te|ap[ée]ro|all[\s-]*day|supper)\b/i;
+
+function isOtherMenu(link) {
+  const label = String(link?.label ?? "").trim();
+  // "View menu" is the stand-in name for a link with no words of its own:
+  // judge that one by its address instead (/lunch, /happy-hour.html).
+  if (!label || /^view menu$/i.test(label)) {
+    try {
+      return OTHER_MENU_WORDS.test(new URL(link.url).pathname.replace(/[-_/.]+/g, " "));
+    } catch {
+      return false;
+    }
+  }
+  return OTHER_MENU_WORDS.test(label);
+}
+
 function MenuView({ data, place }) {
   const [activeSection, setActiveSection] = useState(0);
   const sectionRefs = useRef(new Map());
@@ -691,7 +711,7 @@ function MenuView({ data, place }) {
     setActiveSection(index);
   };
 
-  const otherMenus = data.otherMenus ?? [];
+  const otherMenus = (data.otherMenus ?? []).filter(isOtherMenu);
   const showToast = data.toastMenuUrl && data.toastMenuUrl !== data.menuUrl;
 
   return (
